@@ -315,15 +315,21 @@ ios/Tick/                  the app
   Engine/ Transit.swift (rail/bus/delays.json from the website + /api/transit live) · Commute.swift (planner port of commute.js)
          School.swift (/api/school, lessons, day times, late allowance) · DayPlan.swift (day as blocks) · SmartAdd.swift (one add box parser)
          Trips.swift (Live Activity + "leave in 10 min" local notifications)
-  AppModel.swift           shared state: rows, to-dos, tests/homework, trip choices, undo
-  Views/                   Today, Week, Settings (+ stop picker), sheets, components
+  Engine/ also: Routine.swift (your routine + study hours) · Body.swift (BodyKit: gym plan/progression, food log + rough guess)
+         Friends.swift (profiles, friendships, presence trips, shared locations)
+  AppModel.swift           shared state: rows (dashboard, school, settings, food, po-coach), to-dos, tests/homework, trip choices, undo
+  Views/                   Today, Week, BodyView (Gym & food), FriendsView, YouView (settings page, opened from the avatar),
+                           AddSheet (the round + "Add anything"), components (MainBar, PageHeader, StepRow, SwitchRow)
 ios/TickWidget/            Live Activity (lock screen + Dynamic Island countdown)
 ios/Shared/                compiled into both: Theme (fonts/colours), TripActivity (attributes + "On my way" intent), LockTripView, Fonts/
 ```
 - **Same rows and keys as the website** (§3 table): to-dos `uid:dashboard goals:*`, trip settings `uid:school dashboard:school:v1:commute`, timetable settings `…:timetable` (adds `lateMin`/`lateAll`, still writes `early` for the website), trip picks `…:tripDays`, tests/homework/subjects. Pushes go through the `app_state_patch` RPC (falls back to read → overlay → upsert). The §5 sync rules apply unchanged.
 - **Design rules (owner-approved, Dec 2026 canvas rounds):** dark default + light option, one orange accent `#FF5A1F`, Syne ExtraBold for the big sentence ("Leave in 2:58."), Geist for UI, Geist Mono for times. No rounded cards, no pill buttons, no spaced-caps labels, **never truncate text with "…"**. Time blocks end by the clock; "Done →" is optional. Every action gets an Undo bar. Done to-dos stay visible (crossed out); unfinished ones roll over (same rollover rule as v3).
 - **Build/test without a phone:** `xcodebuild -project ios/Tick.xcodeproj -scheme Tick -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build`, install with `xcrun simctl install`, launch with `xcrun simctl launch <device> io.github.rrgehbsb.tick -demo YES -fakeNow 2026-12-21T06:40` (sample data, nothing saved, pretend time). Extra test args: `-tab 1`, `-sheet day|todos|settings|bus`, `-debugLock YES` (lock-screen card preview), `-tick.light YES`. First open (`Views/Setup.swift`): a brand-new account answers class → groups → bus stop → late before Today (skip = `uid:settings.tickSetupSkip`); test with `-demoNew YES [-setupStep groups|stop|late]`. Today follows the round-7 canvas (`Today7`): one screen, 3 to-dos + "N more to do", one add row with Today/Tomorrow.
-- **Not built yet (planned order):** Friends tab (shared trips, live location, train switches with "Join them", 12:45 school → home switch), Gym & food (keep simple), recaps, Study Hub. **All accounts and data were reset on 2026-12-19** at the owner's request (everyone starts fresh). A copy of the old data is kept in the private Postgres schema `backup_2026_12` (not reachable through the API); drop it with `drop schema backup_2026_12 cascade;` only when the owner says so.
+- **Round 7 (Dec 2026, app 0.2 / web 3.1.0):** a 5-spot bar: Today · Week · Gym & food · Friends · a round **+** ("Add anything": homework, tests, to-dos, food, with Today / Tomorrow / Pick a date). The avatar opens the **You** page (class, groups, late, bus stop, lines, routine, study hours, look, account). Test args: `-page you|add`, `-addText "…"`, `-bodyTab food`.
+- **New keys:** `uid:settings` → `tickRoutine` (`[{id, name, days:[0-6], start:"20:00", end:"21:30", on}]`; something starting within 10 min before to 30 min after school ends moves the trip home after it), `tickStudyH` (hours per test, default 5, split 40% / 30% / 30% over the 3 days before), `tickStudyFirst` (default true: study before hobbies), `shareTrip`, `rideOk{dk: trainMin}` (morning, the website's key) and `rideOkHome{dk}`. Gym = `uid:po-coach` (`dashboard:gym:v1:template/logs/activeDay`, logs merge per exercise). Food = `uid:food` (`days[dk].entries`, merge by id, deletes are `deleted:true`; `custom.kcal/protein_g` = goals; `/api/food` AI first, a rough local guess otherwise).
+- **Friends:** a trip is published to `presence.trip` as `{v:3, days:{dk:{to:[[min, kind, detail]…], home:[…], ok?, okHome?}}}` only while `shareTrip` is on. A friend's train is always shown as a plan; "Live" only from a `locations` row ≤ 20 min old. The ride shown switches at 12:45 (this morning → ride home → the next school morning).
+- **Not built yet:** recaps, Study Hub. **All accounts and data were reset on 2026-12-19** at the owner's request (everyone starts fresh). A copy of the old data is kept in the private Postgres schema `backup_2026_12` (not reachable through the API); drop it with `drop schema backup_2026_12 cascade;` only when the owner says so.
 
 ---
 
@@ -335,13 +341,14 @@ tick/index.html   shell: Supabase vendor script + single-client patch + acctGuar
 tick/core.js      window.TK: Israel time (Intl, Asia/Jerusalem), sign-in / sign-up (/api/account), Row() (port of
                   v3 Row, saves via app_state_patch), startSync. Also the small window.DASH that v3/commute.js
                   and v3/timetable.js need (they are reused as the engine).
-tick/app.js       screens: Today (strip, big sentence, to-dos, one add box), Week (+ Coming up), sheets (change
-                  bus, day, to-dos, settings, stop picker), the trip planner and SmartAdd parser (ports of
-                  ios/Tick/Engine), undo bar.
+tick/app.js       screens: Today (strip, big sentence, to-dos, one add box), Week (focus + days that open + Coming up),
+                  Gym & food, Friends, You (the settings page), the round + "Add anything" sheet, small sheets (change
+                  bus, day, to-dos, stop picker, routine, workout, set, goals, add a friend), the trip planner, routine /
+                  study plan, gym, food and friends logic and SmartAdd parser (ports of ios/Tick/Engine), undo bar.
 tick/tick.css     the iPhone app's look (tokens per ios/Shared/Theme.swift).
 tick/fonts/       Syne ExtraBold, Geist, Geist Mono (OFL).
 ```
 - Same rows and keys as the iPhone app (§10). Change one, change both: the planner, day plan, hero sentences and parser mirror the Swift files.
 - First open asks the same four questions as the iPhone app (`renderSetup`); `?demo=new` shows it.
-- Test: `node tools/serve.js .`, then `/tick/?demo&now=2026-12-21T06:40` (sample data, no writes, pretend time); `&tab=week`, `&sheet=bus|day|todos|settings`, `&debug` (error bar). Headless Chrome can't go below 500 px wide by window size, so emulate the phone through DevTools (`Emulation.setDeviceMetricsOverride`).
+- Test: `node tools/serve.js .`, then `/tick/?demo&now=2026-12-21T06:40` (sample data, no writes, pretend time); `&tab=week|body|friends|you`, `&body=food`, `&sheet=bus|day|todos|add` (`&add=text` fills the + box), `&debug` (error bar). Headless Chrome can't go below 500 px wide by window size, so emulate the phone through DevTools (`Emulation.setDeviceMetricsOverride`).
 

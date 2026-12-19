@@ -9,7 +9,7 @@
    v3/timetable.js) need. */
 (function () {
 'use strict';
-const VERSION = '3.0.1';
+const VERSION = '3.1.0';
 const SB_URL = 'https://mtuoqwbrujxutofhyahb.supabase.co';
 const SB_KEY = 'sb_publishable_tYgBycEksvhfB-2sBenWHA_dLTeVO9F';
 const Q = new URLSearchParams(location.search);
