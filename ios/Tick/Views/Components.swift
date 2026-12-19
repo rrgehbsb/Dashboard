@@ -164,32 +164,190 @@ struct UndoBar: View {
     }
 }
 
-/// The bottom bar: plain words, an orange dot under where you are.
-struct TabBar: View {
+/// The bottom bar: four places in plain words (an orange dot under where you are) and a
+/// round + that adds anything.
+struct MainBar: View {
     @Binding var tab: Int
-    let names: [String]
+    var onAdd: () -> Void
     @Environment(\.pal) private var pal
+    static let names = ["Today", "Week", "Gym & food", "Friends"]
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(names.indices, id: \.self) { i in
+            ForEach(Self.names.indices, id: \.self) { i in
                 Button {
                     if tab != i { UISelectionFeedbackGenerator().selectionChanged() }
                     tab = i
                 } label: {
                     VStack(spacing: 5) {
-                        Text(names[i]).font(.geist(14, tab == i ? .semibold : .medium))
+                        Text(Self.names[i]).font(.geist(13, tab == i ? .semibold : .medium))
                             .foregroundStyle(tab == i ? pal.ink : pal.faint)
+                            .lineLimit(1).fixedSize()
                         Circle().fill(tab == i ? Palette.accent : .clear).frame(width: 5, height: 5)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: 56)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == i ? .isSelected : [])
             }
+            Button(action: onAdd) {
+                Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(pal.bg)
+                    .frame(width: 46, height: 46)
+                    .background(pal.ink, in: Circle())
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Add anything")
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
         .background(pal.bg)
         .overlay(alignment: .top) { Hairline() }
+    }
+}
+
+/// A page title ("This week", "Gym", "Friends") with a line under it and your letter on the right.
+struct PageHeader: View {
+    let title: String
+    var sub: String = ""
+    @Environment(AppModel.self) private var app
+    @Environment(\.pal) private var pal
+    var body: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.syne(40)).tracking(-1.6).foregroundStyle(pal.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+                if !sub.isEmpty { Text(sub).font(.geist(15)).foregroundStyle(pal.sub).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 12)
+            YouButton()
+        }
+    }
+}
+
+/// Your letter in a ring: opens the You page.
+struct YouButton: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        Button { app.youOpen = true } label: { Avatar(name: app.name).frame(minWidth: 44, minHeight: 44) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("You and settings")
+    }
+}
+
+/// A row with a label, a note under it, and round − / + buttons around the value.
+struct StepRow: View {
+    let label: String
+    var note: String = ""
+    let value: Int
+    let unit: String
+    let range: ClosedRange<Int>
+    var step = 1
+    let set: (Int) -> Void
+    @Environment(\.pal) private var pal
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.geist(16)).foregroundStyle(pal.ink).fixedSize(horizontal: false, vertical: true)
+                if !note.isEmpty { Text(note).font(.geist(13)).foregroundStyle(pal.faint).fixedSize(horizontal: false, vertical: true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            round("minus", enabled: value > range.lowerBound) { set(max(range.lowerBound, value - step)) }
+                .accessibilityLabel("Less")
+            Text("\(value) \(unit)").font(.mono(16)).foregroundStyle(pal.ink).frame(minWidth: 58).fixedSize()
+            round("plus", enabled: value < range.upperBound) { set(min(range.upperBound, value + step)) }
+                .accessibilityLabel("More")
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: 60)
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+    private func round(_ icon: String, enabled: Bool, _ act: @escaping () -> Void) -> some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            act()
+        } label: {
+            Image(systemName: icon).font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(enabled ? pal.ink : pal.faint)
+                .frame(width: 40, height: 40)
+                .overlay(Circle().strokeBorder(pal.future, lineWidth: 1.5))
+                .frame(width: 44, height: 44).contentShape(Circle())
+        }
+        .buttonStyle(PressScale())
+        .disabled(!enabled)
+    }
+}
+
+/// A row with a label, a note under it, and an orange switch.
+struct SwitchRow: View {
+    let label: String
+    var note: String = ""
+    var dim = false
+    let isOn: Bool
+    let set: (Bool) -> Void
+    @Environment(\.pal) private var pal
+    var body: some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.easeOut(duration: 0.2)) { set(!isOn) }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(.geist(16)).foregroundStyle(dim && !isOn ? pal.faint : pal.ink).fixedSize(horizontal: false, vertical: true)
+                    if !note.isEmpty { Text(note).font(.geist(13)).foregroundStyle(pal.faint).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Capsule().fill(isOn ? Palette.accent : pal.future)
+                    .frame(width: 52, height: 32)
+                    .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).frame(width: 26, height: 26).padding(3) }
+            }
+            .padding(.vertical, 10)
+            .frame(minHeight: 58)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) { Hairline() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(isOn ? "On" : "Off")
+    }
+}
+
+/// A section title on the You page: 17 semibold with a line under it.
+struct GroupHead: View {
+    let title: String
+    @Environment(\.pal) private var pal
+    var body: some View {
+        Text(title).font(.geist(17, .semibold)).foregroundStyle(pal.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 8)
+            .overlay(alignment: .bottom) { Hairline() }
+    }
+}
+
+/// Text buttons as radio choices, the chosen one underlined in orange ("Everything | Tests only").
+struct UnderlineChoice: View {
+    let options: [String]
+    @Binding var picked: Int
+    var size: CGFloat = 14
+    @Environment(\.pal) private var pal
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(options.indices, id: \.self) { i in
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.easeOut(duration: 0.2)) { picked = i }
+                } label: {
+                    Text(options[i]).font(.geist(size, .semibold)).foregroundStyle(picked == i ? pal.ink : pal.faint)
+                        .padding(.bottom, 4)
+                        .overlay(alignment: .bottom) { Rectangle().fill(picked == i ? Palette.accent : .clear).frame(height: 2) }
+                        .frame(minHeight: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(picked == i ? .isSelected : [])
+            }
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import Foundation
 /// 19 oct 2027", "renew passport in a year". Works out what it is and when, and shows
 /// it before saving.
 struct Parsed: Equatable {
-    enum Kind: Equatable { case todo, test, homework }
+    enum Kind: Equatable { case todo, test, homework, food }
     var kind: Kind
     var title: String
     var dk: String
@@ -19,6 +19,7 @@ struct Parsed: Equatable {
         case .todo: what = "To-do"
         case .test: what = "Test"
         case .homework: what = "Homework"
+        case .food: what = "Food"
         }
         let t = at.map { " at " + IL.hhmm($0) } ?? ""
         return "\(what) · \(IL.when(dk))\(IL.daysFrom(dk) >= 2 && IL.daysFrom(dk) < 7 ? " " + String(IL.dayNum(dk)) + " " + IL.monthShort[IL.month(dk) - 1] : "")\(t)"
@@ -114,6 +115,10 @@ enum SmartAdd {
         }
         let isTest = low.enumerated().contains { testWords.contains($0.element) }
         let isHw = !isTest && low.enumerated().contains { hwWords.contains($0.element) }
+        // "ate chicken and rice", "had 2 eggs for breakfast"
+        let foodStart = ["ate", "eaten", "had", "אכלתי"].contains(low.first ?? "") || (low.count > 1 && low[0] == "i" && ["ate", "had"].contains(low[1]))
+        let foodMeal = low.indices.contains { i in i > 0 && low[i - 1] == "for" && ["breakfast", "lunch", "dinner", "snack"].contains(low[i]) }
+        let isFood = !isTest && !isHw && (foodStart || foodMeal)
         // the title is what's left, tidied
         words = words.enumerated().filter { !used.contains($0.offset) }.map(\.element)
         while let l = words.last?.lowercased(), ["on", "by", "at", "for", "due", "ב", "ל"].contains(l) { words.removeLast() }
@@ -126,7 +131,13 @@ enum SmartAdd {
             subject = s.first.map { $0.prefix(1).uppercased() + $0.dropFirst() }
             if let first = title.first { title = String(first).uppercased() + title.dropFirst() }
         }
+        if isFood {
+            var w = title.split(separator: " ").map(String.init)
+            while let f = w.first?.lowercased(), ["i", "ate", "eaten", "had", "אכלתי"].contains(f) { w.removeFirst() }
+            title = w.joined(separator: " ")
+            if title.isEmpty { title = text }
+        }
         let day = dk ?? defaultDk
-        return Parsed(kind: isTest ? .test : isHw ? .homework : .todo, title: title, dk: day, at: at, dateGiven: dk != nil, subject: subject)
+        return Parsed(kind: isTest ? .test : isHw ? .homework : isFood ? .food : .todo, title: title, dk: isFood ? today : day, at: at, dateGiven: dk != nil, subject: subject)
     }
 }

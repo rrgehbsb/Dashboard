@@ -150,7 +150,7 @@ final class Supa {
 
     // MARK: data (table app_state: key "<uid>:<area>", data jsonb)
 
-    private func rest(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil, prefer: String? = nil) async throws -> (Data, Int) {
+    func rest(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil, prefer: String? = nil) async throws -> (Data, Int) {
         var comps = URLComponents(url: Self.base.appendingPathComponent("rest/v1/" + path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query }
         var attempt = 0

@@ -4,7 +4,7 @@ import Foundation
 /// before tests, to-dos with a time, sleep. Blocks end by the clock on their own;
 /// tapping Done is optional (it just moves on early).
 struct DayPlan {
-    enum Kind: String { case wake, tripTo, school, tripHome, study, task, sleep }
+    enum Kind: String { case wake, tripTo, school, tripHome, study, task, routine, sleep }
     struct Block: Identifiable {
         let id: String
         let kind: Kind
@@ -47,12 +47,25 @@ struct DayPlan {
                 homeAt = w.arrive
             } else { homeAt = T.end + 60 }
         }
-        // study before tests: tomorrow 2 h, in 2 days 1.5 h, in 3 days 1 h (study first, hobbies after)
+        // what repeats today (practice, FRC, gym…)
+        let rt = app.routine(on: dk)
+        for r in rt {
+            p.blocks.append(Block(id: "rt-\(r.id)", kind: .routine, start: r.start, end: r.end, name: r.name, note: "till \(IL.hhmm(r.end))"))
+        }
+        // study before tests: your hours per test, split over the three days before it.
+        // Study first and hobbies after (or the other way round), never on top of them.
         let tests = app.schoolItems(from: IL.add(dk, 1), days: 2).filter { $0.kind == "test" }
-        var at = Int((Double((homeAt ?? 16 * 60) + 30) / 15).rounded(.up)) * 15 // on a quarter hour
+        let quarter = { (m: Int) in Int((Double(m) / 15).rounded(.up)) * 15 }
+        let home = homeAt ?? 16 * 60
+        var at = quarter(home + 30)
+        let busy = rt.filter { $0.end > at }.map { ($0.start, $0.end) }
+        if !app.studyFirst, let last = busy.map(\.1).max() { at = quarter(last + 15) }
         for t in tests.prefix(3) {
             let d = IL.daysFrom(t.dk, to: dk)
-            let len = d <= 1 ? 120 : d == 2 ? 90 : 60
+            let len = app.studyMinutes(daysBefore: d)
+            guard len > 0 else { continue }
+            var guardN = 0
+            while let b = busy.first(where: { at < $0.1 && at + len > $0.0 }), guardN < 8 { at = quarter(b.1 + 15); guardN += 1 }
             let subject = t.title.replacingOccurrences(of: " test", with: "").replacingOccurrences(of: " quiz", with: "")
             p.blocks.append(Block(id: "study-\(t.id)", kind: .study, start: at, end: at + len, name: "Study \(subject)",
                                   note: "\(IL.span(len)) · test \(IL.whenMid(t.dk))"))

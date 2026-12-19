@@ -75,7 +75,7 @@ struct TodayView: View {
             switch s {
             case "day": sheet = .day
             case "todos": sheet = .todos
-            case "settings": sheet = .settings
+            case "settings": app.youOpen = true
             case "bus": if let m = app.currentTrip { sheet = .bus(m) }
             default: break
             }
@@ -88,9 +88,7 @@ struct TodayView: View {
         HStack {
             Text(IL.longDate(dk)).font(.geist(15)).foregroundStyle(pal.sub)
             Spacer()
-            Button { sheet = .settings } label: { Avatar(name: app.name).frame(minWidth: 44, minHeight: 44) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("You and settings")
+            YouButton()
         }
         .padding(.top, 8)
     }
@@ -164,7 +162,7 @@ struct TodayView: View {
                 let next = nextSchoolDay(after: dk)
                 return Hero(big: plan.times == nil ? "Free day." : "Free time.", small: next ?? "Nothing planned. Add something below.")
             }
-            return Hero(big: "Free till \(IL.hhmm(b.start)).", small: "Then \(b.name.lowercased())" + (b.note.isEmpty ? "." : " · \(b.note)."))
+            return Hero(big: "Free till \(IL.hhmm(b.start)).", small: "Then \(lowFirst(b.name))" + (b.note.isEmpty ? "." : " · \(b.note)."))
         }
         switch b.kind {
         case .tripTo, .tripHome:
@@ -231,7 +229,10 @@ struct TodayView: View {
         case .study:
             let running = now >= b.start
             return Hero(big: running ? "\(b.name). \(IL.span(b.end - b.start))." : "\(b.name) at \(IL.hhmm(b.start)).",
-                        small: b.note.prefix(1).uppercased() + b.note.dropFirst() + ". Hobbies after.", button: "Done") { app.markDone(b, dk: dk) }
+                        small: b.note.prefix(1).uppercased() + b.note.dropFirst() + (app.studyFirst ? ". Hobbies after." : "."), button: "Done") { app.markDone(b, dk: dk) }
+        case .routine:
+            let running = now >= b.start
+            return Hero(big: running ? "\(b.name) till \(IL.hhmm(b.end))." : "\(b.name) at \(IL.hhmm(b.start)).", small: "", button: running ? "Done" : nil) { app.markDone(b, dk: dk) }
         case .task:
             let todo = app.todos(dk).first { "task-\($0.index)" == b.id }
             return Hero(big: now >= b.start ? "\(b.name)." : "\(b.name) at \(IL.hhmm(b.start)).", small: "", button: "Done") {
@@ -307,6 +308,13 @@ struct TodayView: View {
         if more > 0 { s += " · \(more) more" }
         return s
     }
+}
+
+/// "Then volleyball practice", but "Then FRC" (names in capitals stay as they are).
+func lowFirst(_ s: String) -> String {
+    guard let f = s.first, s.count > 1 else { return s }
+    let second = s[s.index(after: s.startIndex)]
+    return second.isUppercase ? s : f.lowercased() + s.dropFirst()
 }
 
 extension Notification.Name {

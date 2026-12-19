@@ -2,7 +2,7 @@ import Foundation
 
 /// Loose JSON value: the cloud rows are shared with the website, so the app keeps every
 /// field it doesn't know about exactly as it found it.
-enum JSON: Codable, Equatable {
+enum JSON: Codable, Hashable {
     case null
     case bool(Bool)
     case num(Double)

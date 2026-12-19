@@ -18,25 +18,50 @@ struct MainView: View {
     @Environment(\.pal) private var pal
     @State private var tab = UserDefaults.standard.integer(forKey: "tab")
     var body: some View {
-        ZStack(alignment: .bottom) {
-            pal.bg.ignoresSafeArea()
-            Group {
-                switch tab {
-                case 1: WeekView()
-                default: TodayView()
+        @Bindable var app = app
+        NavigationStack {
+            ZStack(alignment: .bottom) {
+                pal.bg.ignoresSafeArea()
+                Group {
+                    switch tab {
+                    case 1: WeekView()
+                    case 2: BodyView()
+                    case 3: FriendsView()
+                    default: TodayView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onReceive(NotificationCenter.default.publisher(for: .tickShowWeek)) { _ in tab = 1 }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 8) {
+                        UndoBar()
+                        MainBar(tab: $tab) { app.addOpen = true }
+                    }
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: app.undo?.id)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onReceive(NotificationCenter.default.publisher(for: .tickShowWeek)) { _ in tab = 1 }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 8) {
-                    UndoBar()
-                    TabBar(tab: $tab, names: ["Today", "Week"])
-                }
-                .animation(.spring(response: 0.3, dampingFraction: 0.85), value: app.undo?.id)
-            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $app.youOpen) { YouView() }
+        }
+        .sheet(isPresented: $app.addOpen) {
+            AddSheet().environment(app).environment(\.pal, pal).tickSheet(pal)
+        }
+        .task {
+            // for testing: launch with -page you|add
+            guard app.demo, let s = UserDefaults.standard.string(forKey: "page") else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if s == "you" { app.youOpen = true } else if s == "add" { app.addOpen = true }
         }
     }
+}
+
+/// Swipe back still works with the bar hidden (the You page has its own back arrow).
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
 }
 
 struct LoginView: View {
