@@ -6,6 +6,8 @@ A personal life-dashboard **PWA**. One owner uses it daily, installed as a home-
 
 ## 0. Where we left off (read this first)
 
+**2026-12-19: the owner is moving to a native iPhone app ("Tick", in `ios/`, see §10).** They found the web app messy, generic and laggy and stopped using it. The website stays live for Android friends and keeps working on the same data. The v3 notes below describe the website.
+
 **State on 2026-10-18: v2.8.0 is live.** A big redesign ("v3") is in progress. The new design runs **next to** the classic app, and the user can switch between them at any time.
 
 ### Why the redesign
@@ -296,3 +298,27 @@ tools/            Local test server + Playwright screenshot script.
 - The user id is cached in localStorage as `_dashUid`.
 - The classic home stores goals in its `_db`, mirrored to localStorage `dashboard:sync:v1` and synced to `uid:dashboard`.
 - Known classic bug, deliberately not fixed in classic: its `runRollover` deletes past `goals:` keys, which the merge-push resurrects. v3's rollover fixes this (§3).
+
+---
+
+## 10. Native iPhone app (`ios/`, "Tick")
+
+SwiftUI, no third-party packages, built with a **free Apple Personal Team** (the app expires after 7 days and is reinstalled from Xcode; max 3 apps per device; no TestFlight, no server push). `.vercelignore` keeps `ios/` off the website.
+
+```
+ios/Tick.xcodeproj         hand-written project (objectVersion 77, folder-synced groups: add files by just creating them)
+ios/Tick/                  the app
+  Core/  JSON.swift (loose JSON, keeps unknown fields) · IL.swift (Asia/Jerusalem time, day keys, minutes)
+         Supa.swift (Supabase auth + app_state over REST; sign-up via the website's /api/account) · CloudRow.swift (= v3 Row())
+  Engine/ Transit.swift (rail/bus/delays.json from the website + /api/transit live) · Commute.swift (planner port of commute.js)
+         School.swift (/api/school, lessons, day times, late allowance) · DayPlan.swift (day as blocks) · SmartAdd.swift (one add box parser)
+         Trips.swift (Live Activity + "leave in 10 min" local notifications)
+  AppModel.swift           shared state: rows, to-dos, tests/homework, trip choices, undo
+  Views/                   Today, Week, Settings (+ stop picker), sheets, components
+ios/TickWidget/            Live Activity (lock screen + Dynamic Island countdown)
+ios/Shared/                compiled into both: Theme (fonts/colours), TripActivity (attributes + "On my way" intent), LockTripView, Fonts/
+```
+- **Same rows and keys as the website** (§3 table): to-dos `uid:dashboard goals:*`, trip settings `uid:school dashboard:school:v1:commute`, timetable settings `…:timetable` (adds `lateMin`/`lateAll`, still writes `early` for the website), trip picks `…:tripDays`, tests/homework/subjects. Pushes go through the `app_state_patch` RPC (falls back to read → overlay → upsert). The §5 sync rules apply unchanged.
+- **Design rules (owner-approved, Dec 2026 canvas rounds):** dark default + light option, one orange accent `#FF5A1F`, Syne ExtraBold for the big sentence ("Leave in 2:58."), Geist for UI, Geist Mono for times. No rounded cards, no pill buttons, no spaced-caps labels, **never truncate text with "…"**. Time blocks end by the clock; "Done →" is optional. Every action gets an Undo bar. Done to-dos stay visible (crossed out); unfinished ones roll over (same rollover rule as v3).
+- **Build/test without a phone:** `xcodebuild -project ios/Tick.xcodeproj -scheme Tick -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build`, install with `xcrun simctl install`, launch with `xcrun simctl launch <device> io.github.rrgehbsb.tick -demo YES -fakeNow 2026-12-21T06:40` (sample data, nothing saved, pretend time). Extra test args: `-tab 1`, `-sheet day|todos|settings|bus`, `-debugLock YES` (lock-screen card preview), `-tick.light YES`.
+- **Not built yet (planned order):** Friends tab (shared trips, live location, train switches with "Join them", 12:45 school → home switch), Gym & food (keep simple), recaps, Study Hub. Database reset for all users: the owner asked for it; do it only with their explicit go-ahead, after a backup, on the day the app is ready.
