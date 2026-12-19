@@ -7,7 +7,7 @@ import Security
 final class Supa {
     static let base = URL(string: "https://mtuoqwbrujxutofhyahb.supabase.co")!
     static let key = "sb_publishable_tYgBycEksvhfB-2sBenWHA_dLTeVO9F"
-    static let site = URL(string: "https://y-tdashh1-black.vercel.app")!
+    nonisolated static let site = URL(string: "https://y-tdashh1-black.vercel.app")!
 
     struct Session: Codable {
         var access: String
@@ -121,6 +121,31 @@ final class Supa {
             Keychain.save(nil)
             throw f
         }
+    }
+
+    /// Does this account still exist? (false after the account is deleted, e.g. a reset.)
+    /// Offline or server trouble counts as yes, so a bad connection never signs you out.
+    func accountExists() async -> Bool {
+        for attempt in 0..<2 {
+            guard session != nil else { return false }
+            let tok: String
+            do { tok = try await validToken() } catch { return session != nil }
+            var r = URLRequest(url: Self.base.appendingPathComponent("auth/v1/user"))
+            r.setValue(Self.key, forHTTPHeaderField: "apikey")
+            r.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization")
+            r.timeoutInterval = 12
+            guard let (_, resp) = try? await URLSession.shared.data(for: r), let code = (resp as? HTTPURLResponse)?.statusCode else { return true }
+            if code == 200 || code >= 500 || code == 429 { return true }
+            if attempt == 0, var s = session { s.expires = 0; session = s; continue } // try once with a fresh token
+            return false
+        }
+        return false
+    }
+
+    /// Forget the sign-in on this phone only (no network).
+    func forget() {
+        session = nil
+        Keychain.save(nil)
     }
 
     // MARK: data (table app_state: key "<uid>:<area>", data jsonb)

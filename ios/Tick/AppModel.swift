@@ -71,6 +71,7 @@ final class AppModel {
     /// App opened / came back: fetch everything, carry over unfinished to-dos.
     func wake() async {
         guard signedIn || demo else { return }
+        if !demo, !(await supa.accountExists()) { accountGone(); return }
         async let a: Void = transit.load()
         async let b: Void = pullAll()
         _ = await (a, b)
@@ -78,6 +79,23 @@ final class AppModel {
         await school.load(cls: schoolSettings.cls)
         refreshTrips()
         startPolling()
+    }
+
+    /// The account was deleted (or its sign-in can't be renewed): back to the sign-in
+    /// screen, and this phone's copy of that account goes, so nothing old is sent back up.
+    private func accountGone() {
+        pollTask?.cancel()
+        let uid = supa.uid
+        supa.forget()
+        dash = nil; schoolRow = nil; settingsRow = nil
+        signedIn = false
+        doneBlocks = []
+        undo = nil
+        Trips.endAll()
+        if let uid {
+            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("rows/\(uid)", isDirectory: true)
+            try? FileManager.default.removeItem(at: dir)
+        }
     }
 
     func sleep() {
