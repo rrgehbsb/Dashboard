@@ -65,6 +65,8 @@ final class School {
     private(set) var week: [Int: [Period]] = [:]
     private(set) var days: [String: (published: Bool, periods: [Period], notes: [(n: Int?, text: String, full: Bool)])] = [:]
     private(set) var tests: [Test] = []
+    /// Subjects that share split lessons (cyber with electronics, math with fast-track math…).
+    private(set) var neighbours: [String: Set<String>] = [:]
     private(set) var holidays: [Holiday] = []
     private(set) var fetchedAt: Date? = nil
     private(set) var failed = false
@@ -77,7 +79,7 @@ final class School {
         guard let cls, !cls.isEmpty else { return }
         if self.cls != cls {
             self.cls = cls
-            week = [:]; days = [:]; tests = []; holidays = []; fetchedAt = nil
+            week = [:]; days = [:]; tests = []; holidays = []; neighbours = [:]; fetchedAt = nil
             if let d = try? Data(contentsOf: Self.cacheURL(cls)) { apply(d, at: (try? FileManager.default.attributesOfItem(atPath: Self.cacheURL(cls).path)[.modificationDate] as? Date) ?? nil) }
         }
         // evenings (when the school posts tomorrow) check more often
@@ -142,6 +144,15 @@ final class School {
             ds[dk] = (pub, periods, notes)
         }
         days = ds
+        var nb: [String: Set<String>] = [:]
+        func add(_ subjects: [String]) {
+            let l = Array(Set(subjects.map(Self.norm).filter { !$0.isEmpty }))
+            guard l.count > 1 else { return }
+            for a in l { nb[a, default: []].formUnion(l.filter { $0 != a }) }
+        }
+        for d in w.values { for p in d { add(p.items.map(\.subject)) } }
+        for d in ds.values { for p in d.periods { add(p.items.map(\.subject)); add(p.was) } }
+        neighbours = nb
         let cal = j["calendar"]
         tests = (cal?["tests"]?.array ?? []).compactMap { t in
             guard let uid = t["uid"]?.string, let date = t["date"]?.string else { return nil }
@@ -164,13 +175,25 @@ final class School {
         return alias[t] ?? t
     }
 
-    /// Where a lesson splits into groups, only yours (a whole-class lesson is always yours).
-    nonisolated static func myItems(_ items: [Item], mine: [String]) -> [Item] {
-        guard !mine.isEmpty, items.count > 1 else { return items }
-        let picks = mine.map { m -> (s: String, t: String?) in
+    nonisolated static func picks(_ mine: [String]) -> [(s: String, t: String?)] {
+        mine.map { m -> (s: String, t: String?) in
             if let i = m.firstIndex(of: "|") { return (norm(String(m[..<i])), String(m[m.index(after: i)...])) }
             return (norm(m), nil)
         }
+    }
+    /// You picked a different group for the lessons this subject shares a slot with.
+    nonisolated static func otherGroup(_ subject: String, _ picks: [(s: String, t: String?)], _ nb: [String: Set<String>]) -> Bool {
+        guard let n = nb[subject] else { return false }
+        return !picks.contains { $0.s == subject } && picks.contains { n.contains($0.s) }
+    }
+
+    /// Where a lesson splits into groups, only yours. One lesson on its own is the whole
+    /// class's, unless it's a group subject and you're in another group (e.g. only
+    /// electronics is listed and you're in cyber).
+    nonisolated static func myItems(_ items: [Item], mine: [String], nb: [String: Set<String>] = [:]) -> [Item] {
+        guard !mine.isEmpty else { return items }
+        let picks = Self.picks(mine)
+        if items.count <= 1 { return items.filter { !otherGroup(norm($0.subject), picks, nb) } }
         return items.filter { e in
             let P = picks.filter { $0.s == norm(e.subject) }
             guard !P.isEmpty else { return false }
@@ -187,9 +210,9 @@ final class School {
         if let d = days[dk], d.published {
             let ps = d.periods.map { p -> Period in
                 var q = p
-                q.items = Self.myItems(p.items, mine: s.mine)
+                q.items = Self.myItems(p.items, mine: s.mine, nb: neighbours)
                 if !s.mine.isEmpty, ["changed", "added", "cancelled"].contains(p.status) {
-                    let was = Self.myItems(p.was.map { Item(subject: $0, teacher: "") }, mine: s.mine).map(\.subject)
+                    let was = Self.myItems(p.was.map { Item(subject: $0, teacher: "") }, mine: s.mine, nb: neighbours).map(\.subject)
                     if q.items.isEmpty { q.status = was.isEmpty ? "same" : "cancelled" }
                     else if was.isEmpty { q.status = "added" }
                     else { q.status = Set(q.items.map { Self.norm($0.subject) }) == Set(was.map { Self.norm($0) }) ? "same" : "changed" }
@@ -201,8 +224,50 @@ final class School {
         }
         let wd = IL.weekday(dk)
         let base = wd <= 4 ? week[wd] ?? [] : []
-        return (false, base.map { p in var q = p; q.items = Self.myItems(p.items, mine: s.mine); return q }, [], hol)
+        return (false, base.map { p in var q = p; q.items = Self.myItems(p.items, mine: s.mine, nb: neighbours); return q }, [], hol)
     }
+
+    // MARK: tests for your groups
+
+    /// Which group subjects a calendar test is about: "מבחן סייבר" → סייבר, "מבחן באפליקציה" →
+    /// פיתוח אפליקציות. Words match by stem (Hebrew adds ב/ה/ו in front and ות/ים/ה at the end).
+    nonisolated private static let testStop: Set<String> = ["מבחן", "בחינה", "בגרות", "מתכונת", "בוחן", "מועד", "מסכם", "חורף", "קיץ", "שיפור", "שיפורים", "כיתה", "ארצית", "מיני"]
+    nonisolated static func stems(_ name: String) -> [String] {
+        let clean = name.replacingOccurrences(of: "[\"״׳'()–\\-/,.:]", with: " ", options: .regularExpression)
+        return clean.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init).filter { !testStop.contains($0) }.map { w -> String in
+            var x = w
+            if x.hasPrefix("ו"), x.count >= 4, !x.dropFirst().hasPrefix("ו") { x.removeFirst() }
+            if x.hasSuffix("ות") || x.hasSuffix("ים") { x.removeLast(2) } else if x.hasSuffix("ה") || x.hasSuffix("ת") { x.removeLast() }
+            return x
+        }.filter { $0.count >= 3 }
+    }
+    /// g is a narrower name inside h ("ביוטכנולוגיה" inside "יישומים בביוטכנולוגיה").
+    nonisolated static func within(_ g: String, _ h: String) -> Bool {
+        let a = stems(g), b = stems(h)
+        return !a.isEmpty && a.allSatisfy { w in b.contains { $0.contains(w) } }
+    }
+    func groupsIn(_ text: String) -> [String] {
+        let t = text.replacingOccurrences(of: "[\"״׳']", with: "", options: .regularExpression)
+        let all = Array(neighbours.keys)
+        let full = all.filter { g in let st = Self.stems(g); return !st.isEmpty && st.allSatisfy { t.contains($0) } }
+        let used = Set(full.flatMap { Self.stems($0) })
+        let part = all.filter { g in !full.contains(g) && Self.stems(g).contains { $0.count >= 4 && !used.contains($0) && t.contains($0) } }
+        let exact = full.filter { g in !full.contains { h in h != g && Self.within(g, h) && !Self.within(h, g) } }
+        return exact + part
+    }
+    func testGroups(_ t: Test) -> [String] { let a = groupsIn(t.title); return a.isEmpty ? groupsIn(t.subject) : a }
+    /// A test is yours unless it's only for groups you're not in.
+    func isMine(_ t: Test, _ s: Settings) -> Bool {
+        if t.title.contains("יום חופש") { return false }
+        let picks = Self.picks(s.mine)
+        guard !picks.isEmpty else { return true }
+        let m = testGroups(t)
+        guard !m.isEmpty else { return true }
+        if m.contains(where: { g in picks.contains { $0.s == g || Self.within(g, $0.s) } }) { return true }
+        return !m.allSatisfy { Self.otherGroup($0, picks, neighbours) }
+    }
+    /// The best Hebrew name for a test's subject: the one group it's about, else the calendar's subject.
+    func testSubject(_ t: Test) -> String { let a = groupsIn(t.title); return a.count == 1 ? a[0] : t.subject }
 
     /// When your school day starts and ends (nil = no school for you that day).
     func dayTimes(_ dk: String, _ s: Settings) -> DayTimes? {
@@ -240,15 +305,19 @@ enum Subjects {
         "לשון": "Hebrew", "תנך": "Bible", "תנ\"ך": "Bible", "אזרחות": "Civics", "פיזיקה": "Physics", "כימיה": "Chemistry", "כימיה ומדעים": "Chemistry",
         "ביולוגיה": "Biology", "ביוטכנולוגיה": "Biotech", "מדעי המחשב": "Computer science", "חינוך גופני": "PE", "חינוך": "Homeroom",
         "חשמל": "Electricity", "מערכות ספרתיות": "Digital systems", "סייבר": "Cyber", "אלגוריתמיקה": "Algorithms", "תבא": "Project",
-        "תב\"א": "Project", "ערבית": "Arabic", "צרפתית": "French", "מדעים": "Science", "גיאוגרפיה": "Geography", "אמנות": "Art", "מוזיקה": "Music"
+        "תב\"א": "Project", "ערבית": "Arabic", "צרפתית": "French", "מדעים": "Science", "גיאוגרפיה": "Geography", "אמנות": "Art", "מוזיקה": "Music",
+        "מעבדת ביו": "Bio lab", "חשמל ואלקטרוניקה": "Electronics", "פיתוח אפליקציות": "App development", "יישומים בביוטכנולוגיה": "Biotech applications",
+        "מעבדת כימיה": "Chemistry lab", "אזרחות ומורשת": "Civics", "לשון עברית": "Hebrew", "מדעי המחשב וסייבר": "Computer science and cyber",
+        "מדעי ההנדסה וטכנולוגיה": "Engineering", "טכנולוגיה מוכללת": "Technology", "חינוך תעבורתי": "Road safety", "פסיכולוגיה": "Psychology"
     ]
     static func name(_ he: String) -> String {
         let n = School.norm(he)
         return en[n] ?? en[he] ?? he
     }
     /// "מבחן במתמטיקה" → "Math test"
-    static func testTitle(_ t: School.Test) -> String {
-        if !t.subject.isEmpty { return "\(name(t.subject)) \(t.quiz ? "quiz" : "test")" }
+    static func testTitle(_ t: School.Test, subject: String? = nil) -> String {
+        let su = subject ?? t.subject
+        if !su.isEmpty { return "\(name(su)) \(t.quiz ? "quiz" : "test")" }
         return t.title
     }
 }

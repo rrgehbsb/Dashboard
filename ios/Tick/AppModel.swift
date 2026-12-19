@@ -335,8 +335,9 @@ final class AppModel {
             out.append(SchoolItem(id: a["id"]?.string ?? UUID().uuidString, kind: "hw", title: subj.isEmpty || title.lowercased().contains(subj.lowercased()) ? title : "\(subj): \(title)", dk: d, fromCalendar: false, done: done))
         }
         let hidden = Set(schoolSettings.hidden)
-        for t in school.tests where t.date >= from && t.date <= to && !hidden.contains(t.uid) && !linked.contains(t.uid) && !ownTestDays.contains(t.date) {
-            out.append(SchoolItem(id: t.uid, kind: "test", title: Subjects.testTitle(t), dk: t.date, fromCalendar: true, done: false))
+        let ss = schoolSettings
+        for t in school.tests where t.date >= from && t.date <= to && !hidden.contains(t.uid) && !linked.contains(t.uid) && !ownTestDays.contains(t.date) && school.isMine(t, ss) {
+            out.append(SchoolItem(id: t.uid, kind: "test", title: Subjects.testTitle(t, subject: school.testSubject(t)), dk: t.date, fromCalendar: true, done: false))
         }
         return out.sorted { ($0.dk, $0.kind == "test" ? 0 : 1) < ($1.dk, $1.kind == "test" ? 0 : 1) }
     }

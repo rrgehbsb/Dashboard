@@ -132,7 +132,7 @@ struct YouView: View {
                 GroupHead(title: "Account").padding(.top, 22)
                 Text(app.supa.session?.email ?? (app.demo ? "Demo (nothing is saved)" : "")).font(.geist(15)).foregroundStyle(pal.sub).padding(.top, 10)
                 SmallLink(title: "Sign out") { app.youOpen = false; app.signOut() }
-                Text("Tick 0.2. Timetables come from the Ministry of Transport and your school’s website.")
+                Text("Tick \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""). Timetables come from the Ministry of Transport and your school’s website.")
                     .font(.geist(13)).foregroundStyle(pal.faint).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 40)

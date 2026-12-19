@@ -37,7 +37,9 @@ const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(10); } catch
 const SUBJ = { 'מתמטיקה': 'Math', 'מתמטיקה מואץ': 'Math (fast track)', 'אנגלית': 'English', 'היסטוריה': 'History', 'ספרות': 'Literature', 'לשון': 'Hebrew', 'תנך': 'Bible',
   'אזרחות': 'Civics', 'פיזיקה': 'Physics', 'כימיה': 'Chemistry', 'כימיה ומדעים': 'Chemistry', 'ביולוגיה': 'Biology', 'ביוטכנולוגיה': 'Biotech', 'מדעי המחשב': 'Computer science',
   'חינוך גופני': 'PE', 'חינוך': 'Homeroom', 'חשמל': 'Electricity', 'מערכות ספרתיות': 'Digital systems', 'סייבר': 'Cyber', 'אלגוריתמיקה': 'Algorithms', 'תבא': 'Project',
-  'ערבית': 'Arabic', 'מעבדת ביו': 'Bio lab', 'צרפתית': 'French', 'מדעים': 'Science', 'גיאוגרפיה': 'Geography', 'אמנות': 'Art', 'מוזיקה': 'Music' };
+  'ערבית': 'Arabic', 'מעבדת ביו': 'Bio lab', 'צרפתית': 'French', 'מדעים': 'Science', 'גיאוגרפיה': 'Geography', 'אמנות': 'Art', 'מוזיקה': 'Music',
+  'חשמל ואלקטרוניקה': 'Electronics', 'פיתוח אפליקציות': 'App development', 'יישומים בביוטכנולוגיה': 'Biotech applications', 'מעבדת כימיה': 'Chemistry lab', 'אזרחות ומורשת': 'Civics',
+  'לשון עברית': 'Hebrew', 'מדעי המחשב וסייבר': 'Computer science and cyber', 'מדעי ההנדסה וטכנולוגיה': 'Engineering', 'טכנולוגיה מוכללת': 'Technology', 'חינוך תעבורתי': 'Road safety', 'פסיכולוגיה': 'Psychology' };
 const subj = he => SUBJ[TT.norm(he)] || SUBJ[he] || he;
 
 /* ================= rows and state ================= */
@@ -263,7 +265,8 @@ function schoolItems(from, days) {
   const hidden = new Set(tts().hidden || []);
   (TT.tests(tts()) || []).forEach(t => {
     if (t.date < from || t.date > to || hidden.has(t.uid) || linked.has(t.uid) || ownDays.has(t.date)) return;
-    out.push({ id: t.uid, kind: 'test', title: t.subject ? subj(t.subject) + (t.quiz ? ' quiz' : ' test') : t.title, dk: t.date, cal: true, done: false });
+    const su = TT.testSubject ? TT.testSubject(t) : t.subject;
+    out.push({ id: t.uid, kind: 'test', title: su ? subj(su) + (t.quiz ? ' quiz' : ' test') : t.title, dk: t.date, cal: true, done: false });
   });
   return out.sort((a, b) => (a.dk + (a.kind === 'test' ? 0 : 1)).localeCompare(b.dk + (b.kind === 'test' ? 0 : 1)));
 }

@@ -65,9 +65,31 @@ const parsePick = x => { const i = String(x).indexOf('|'); return i < 0 ? { s: n
 //    listed, ctx.teacherMissing says so (your group is most likely off).
 //  • a whole-class lesson (one item) stays yours, whoever teaches it (substitutes).
 //  The weekly page has no teachers, so there it goes by subject only.
+// Subjects that share split lessons (cyber with electronics, math with fast-track math…),
+// from the weekly plan and the posted days. A subject with neighbours comes in groups.
+let nbCache = { d: undefined, m: {} };
+function neighbours() {
+  if (nbCache.d === data) return nbCache.m;
+  const m = {}, add = items => {
+    const l = Array.from(new Set((items || []).map(x => norm(typeof x === 'string' ? x : x.subject)).filter(Boolean)));
+    if (l.length < 2) return;
+    l.forEach(a => { m[a] = m[a] || new Set(); l.forEach(b => { if (b !== a) m[a].add(b); }); });
+  };
+  if (data) {
+    Object.values(data.week || {}).forEach(day => (day || []).forEach(p => add(p.items)));
+    Object.values(data.days || {}).forEach(d => (d.periods || []).forEach(p => { add(p.items); add(p.was); }));
+  }
+  nbCache = { d: data, m };
+  return m;
+}
+// You picked a different group for the lessons this subject shares a slot with.
+const otherGroup = (subject, picks) => { const n = neighbours()[subject]; return !!n && !picks.some(p => p.s === subject) && picks.some(p => n.has(p.s)); };
 function myItems(items, mine, ctx) {
   const list = (items || []).map(e => typeof e === 'string' ? { subject: e, teacher: '' } : e);
-  if (!mine || !mine.length || list.length <= 1) return list;
+  if (!mine || !mine.length) return list;
+  // One lesson on its own is the whole class's, unless it's a group subject and you're in
+  // another group (e.g. only electronics is listed and you're in cyber).
+  if (list.length <= 1) return list.filter(e => !otherGroup(norm(e.subject), mine.map(parsePick)));
   const picks = mine.map(parsePick), keep = new Set();
   list.forEach(e => {
     const P = picks.filter(p => p.s === norm(e.subject));
@@ -153,10 +175,40 @@ function dayTimes(dk, s) {
   const by = s.early && real[0].start === '07:45' ? tm(s.early) : null;
   return { start, end, by, published: v.published, firstN: real[0].n };
 }
+// Which group subjects a calendar test is about: "מבחן סייבר" → סייבר, "מבחן באפליקציה" →
+// פיתוח אפליקציות, "בגרות חורף במתמטיקה – מואץ" → מתמטיקה מואץ. Words are matched by stem
+// (Hebrew adds ב/ה/ו in front and ות/ים/ה at the end). From the title first, else the subject.
+const TSTOP = /^(מבחן|בחינה|בגרות|מתכונת|בוחן|מועד|מסכם|חורף|קיץ|שיפור|שיפורים|כיתה|ארצית|מיני)$/;
+const stems = name => String(name || '').replace(/["״׳'()–\-\/,.:]/g, ' ').split(/\s+/).filter(w => w && !TSTOP.test(w))
+  .map(w => w.replace(/^ו(?=[^ו].{2})/, '').replace(/(ות|ים)$/, '').replace(/[הת]$/, '')).filter(w => w.length >= 3);
+// G is a narrower name inside H: every word of G is in a word of H ("ביוטכנולוגיה" ⊂ "יישומים בביוטכנולוגיה").
+const within = (G, H) => { const g = stems(G), h = stems(H); return g.length > 0 && g.every(w => h.some(x => x.indexOf(w) >= 0)); };
+function groupsIn(text) {
+  const t = String(text || '').replace(/["״׳']/g, ''), all = Object.keys(neighbours());
+  const g = data && groupsP[data.cls] && groupsP[data.cls].list;
+  (g || []).forEach(x => { if (x.s && all.indexOf(x.s) < 0) all.push(x.s); });
+  const full = all.filter(G => { const st = stems(G); return st.length && st.every(w => t.indexOf(w) >= 0); });
+  const used = new Set(); full.forEach(G => stems(G).forEach(w => used.add(w)));
+  const part = all.filter(G => full.indexOf(G) < 0 && stems(G).some(w => w.length >= 4 && !used.has(w) && t.indexOf(w) >= 0));
+  // "ביוטכנולוגיה" inside "יישומים בביוטכנולוגיה": keep only the more exact one
+  const exact = full.filter(G => !full.some(H => H !== G && within(G, H) && !within(H, G)));
+  return exact.concat(part);
+}
+const testGroups = t => { const a = groupsIn(t.title); return a.length ? a : groupsIn(t.subject); };
+// A test is yours unless it's only for groups you're not in.
+function myTest(t, picks) {
+  if (!picks.length) return true;
+  const M = testGroups(t);
+  if (!M.length) return true;
+  if (M.some(G => picks.some(p => p.s === G || within(G, p.s)))) return true;
+  return !M.every(G => otherGroup(G, picks));
+}
+// The best Hebrew name for a test's subject: the one group it's about, else the calendar's subject.
+function testSubject(t) { const a = groupsIn(t.title); return a.length === 1 ? a[0] : t.subject; }
 function tests(s) {
   if (!data || !data.calendar) return [];
-  const hidden = (s && s.hidden) || [];
-  return (data.calendar.tests || []).filter(t => hidden.indexOf(t.uid) < 0);
+  const hidden = (s && s.hidden) || [], picks = ((s && s.mine) || []).map(parsePick);
+  return (data.calendar.tests || []).filter(t => hidden.indexOf(t.uid) < 0 && !/יום חופש/.test(t.title || '') && myTest(t, picks));
 }
 // School-calendar tests in the next maxDays days that aren't already one of your own
 // tests (added from the calendar, or any test of yours on the same day: the school
@@ -191,5 +243,5 @@ function demoData(cls) {
   };
 }
 
-window.TIMETABLE = { KEY, load, classes, settings, day, dayTimes, tests, upcoming, changes, events, groupSubjects, loadGroups, parsePick, norm, holidayOn, freshness, data: () => data, onChange: f => subs.push(f) };
+window.TIMETABLE = { KEY, load, classes, settings, day, dayTimes, tests, testSubject, testGroups, upcoming, changes, events, groupSubjects, loadGroups, parsePick, norm, holidayOn, freshness, data: () => data, onChange: f => subs.push(f) };
 })();
