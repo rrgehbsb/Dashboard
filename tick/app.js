@@ -42,7 +42,7 @@ const subj = he => SUBJ[TT.norm(he)] || SUBJ[he] || he;
 
 /* ================= rows and state ================= */
 let dash, school, settings;
-const S = { view: 'today', sheet: null, arg: null, undo: null, forTomorrow: false, weekOff: 0, open: {}, testsOnly: false, stopQ: '', email: '' };
+const S = { view: 'today', sheet: null, arg: null, undo: null, forTomorrow: false, weekOff: 0, open: {}, testsOnly: false, stopQ: '', email: '', step: 'class', lastDone: null, lastDoneAt: 0 };
 const doneKey = 'tick:done:' + (T.DEMO ? 'demo' : 'x');
 let doneBlocks = new Set(T.readJSON(doneKey) || []);
 const saveDone = () => { const cut = T.addDays(T.todayKey(), -2); doneBlocks = new Set(Array.from(doneBlocks).filter(k => k >= cut)); T.writeJSON(doneKey, Array.from(doneBlocks)); };
@@ -65,6 +65,7 @@ function setCommute(fn) {
 const tts = () => TT.settings(school);
 function setTT(fn) { const s = Object.assign({}, tts()); fn(s); s.early = +s.lateMin > 0 ? hhmm(465 + +s.lateMin) : null; school.set(TT.KEY, s); }
 const isSetUp = () => !!tts().cls && !!commute().home.stop;
+const setupDone = () => isSetUp() || !!(settings && settings.get('tickSetupSkip'));
 
 /* ================= when school starts and ends ================= */
 function dayTimes(k) {
@@ -206,6 +207,7 @@ function toggle(t) {
   const l = list(t.dk).map(x => Object.assign({}, x));
   if (!l[t.i]) return;
   const was = !!l[t.i].done;
+  if (!was) { S.lastDone = t.dk + '|' + t.i; S.lastDoneAt = Date.now(); }
   l[t.i].done = !was; save(t.dk, l);
   if (!was) { buzz(); offerUndo('Done: ' + t.text, () => { const m = list(t.dk).map(x => Object.assign({}, x)); if (m[t.i]) { m[t.i].done = false; save(t.dk, m); } }); }
   else hideUndo();
@@ -484,6 +486,7 @@ function render() {
   if (!app) return;
   document.documentElement.dataset.look = T.readJSON('tick:light') ? 'light' : 'dark';
   if (S.view === 'login') { app.innerHTML = loginHTML(); return; }
+  if (S.view === 'setup') { renderSetup(); return; }
   if (!app.querySelector('.shell')) app.innerHTML = '<div class="shell"><main id="main"></main></div><div id="undo" class="undo" role="status"></div><nav class="tabs" aria-label="Main"><button type="button" data-act="tab" data-v="today">Today<i></i></button><button type="button" data-act="tab" data-v="week">Week<i></i></button></nav><div id="sheet-root"></div>';
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === S.view ? 'page' : 'false'));
   if (S.view === 'week') renderWeek(); else renderToday();
@@ -497,6 +500,7 @@ function renderToday() {
     main.innerHTML = '<div class="today"><header class="top"><span id="date"></span><button type="button" class="avatar" data-act="sheet" data-v="settings" aria-label="You and settings"></button></header>' +
       '<div id="strip" class="strip" role="img" aria-label="Your day from 06:00 to 23:00"></div><section id="hero" class="hero" aria-live="polite"></section>' +
       '<section class="todo"><div id="todo-list"></div>' + addHTML() + '</section><section id="foot" class="foot"></section></div>';
+    updateAdd($('#main .add'));
   }
   $('#date').textContent = longDate(T.todayKey());
   $('.avatar').textContent = name().charAt(0).toUpperCase();
@@ -520,43 +524,50 @@ function tickToday(force) {
       (h.arrive ? '<p class="arrive"><b>' + esc(h.arrive[0]) + '</b> <span class="' + (h.arrive[2] ? 'warn' : '') + '">· ' + esc(h.arrive[1]) + '</span></p>' : '') +
       '<div class="acts">' + (h.button ? '<button type="button" class="done" data-act="hero">' + esc(h.button) + ' →</button>' : '') +
       (h.change ? '<button type="button" class="link" data-act="sheet" data-v="bus">' + (h.change.dir === 'to' ? 'Change bus' : 'Change train') + '</button>' : '') + '</div>' +
-      (!isSetUp() && !T.DEMO ? '<button type="button" class="setup" data-act="sheet" data-v="settings">Set up your class and bus stop →</button>' : '');
+      (!isSetUp() && !T.DEMO ? '<button type="button" class="setup" data-act="setup">Set up your class and bus stop →</button>' : '');
     renderFoot(p, b);
   } else $('#big').textContent = h.big;
 }
 function renderFoot(p, b) {
-  const items = schoolItems(null, 10).filter(x => !x.done), r = rest(p, b);
-  $('#foot').innerHTML = (items[0] ? '<div class="fi"><span class="lab">Tests and homework</span><span class="line"><i class="dot' + (items[0].kind === 'test' ? ' acc' : '') + '"></i>' + esc(items[0].title + ' · ' + whenMid(items[0].dk) + (items.length > 1 ? '  ·  ' + (items.length - 1) + ' more this week and next' : '')) + '</span></div>' : '') +
-    '<button type="button" class="fi row" data-act="sheet" data-v="day"><span><span class="lab">Rest of today</span><span class="line">' + esc(r.length ? r.slice(0, 3).map(x => x.name + ' ' + hhmm(x.start)).join(' · ') : 'Nothing else planned') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+  const items = schoolItems(null, 10).filter(x => !x.done), r = rest(p, b), first = items[0];
+  let study = '';
+  if (first && first.kind === 'test') { const sb = p.blocks.find(x => x.kind === 'study' && x.id === 'study-' + first.id); if (sb && T.daysFrom(first.dk) >= 1) study = ' · ' + span(sb.end - sb.start) + ' of study ' + (sb.start >= 1080 ? 'tonight' : 'today'); }
+  $('#foot').innerHTML = (first ? '<button type="button" class="fi" data-act="tab" data-v="week"><span class="lab">Tests and homework</span><span class="line"><i class="dot' + (first.kind === 'test' ? ' acc' : '') + '"></i><span>' + esc(first.title + (first.kind === 'test' ? ' ' : ' · ') + whenMid(first.dk) + study + (items.length > 1 ? ' · ' + (items.length - 1) + ' more' : '')) + '</span></span></button>' : '') +
+    '<button type="button" class="fi row" data-act="sheet" data-v="day"><span><span class="lab">Rest of today</span><span class="line">' + esc(r.length ? r.slice(0, 2).map(x => x.name + ' ' + hhmm(x.start)).join(' · ') + (r.length > 2 ? ' · ' + (r.length - 2) + ' more' : '') : 'Nothing else today') + '</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
 }
 function todoRow(t) {
   const w = t.at != null ? hhmm(t.at) : t.carried ? (T.daysFrom(t.carried) === -1 ? 'from yesterday' : T.daysFrom(t.carried) > -7 ? 'from ' + DAY_S[T.weekday(t.carried)] : 'from ' + dnum(t.carried) + ' ' + MON_S[mnum(t.carried) - 1]) : '';
-  return '<div class="trow' + (t.done ? ' is-done' : '') + '" data-dk="' + t.dk + '" data-i="' + t.i + '">' +
-    '<button type="button" class="cb" data-act="toggle" aria-label="' + esc((t.done ? 'Not done: ' : 'Done: ') + t.text) + '"><i></i></button>' +
-    '<span class="tt"><span class="txt">' + esc(t.text) + '</span></span>' + (w ? '<span class="when">' + esc(w) + '</span>' : '') +
-    '<button type="button" class="more" data-act="tmenu" aria-label="More for ' + esc(t.text) + '">⋯</button></div>';
+  const just = t.done && S.lastDone === t.dk + '|' + t.i && Date.now() - S.lastDoneAt < 1500;
+  return '<div class="trow' + (t.done ? ' is-done' : '') + (just ? ' just' : '') + '" data-dk="' + t.dk + '" data-i="' + t.i + '">' +
+    '<button type="button" class="cb" data-act="toggle" aria-label="' + esc((t.done ? 'Not done: ' : 'Done: ') + t.text) + '"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>' +
+    '<button type="button" class="tt" data-act="tmenu" aria-label="' + esc(t.text) + ': move or delete"><span class="txt">' + esc(t.text) + '</span></button>' + (w ? '<span class="when">' + esc(w) + '</span>' : '') + '</div>';
 }
 function renderTodos() {
   const el = $('#todo-list'); if (!el) return;
   const k = T.todayKey(), l = todos(k), open = l.filter(t => !t.done).length, tm = todos(T.addDays(k, 1)).filter(t => !t.done).length;
+  const shown = l.filter(t => !t.done || S.lastDone === t.dk + '|' + t.i).slice(0, 3);
+  const hiddenOpen = open - shown.filter(t => !t.done).length, doneN = l.filter(t => t.done).length - shown.filter(t => t.done).length;
   const more = [];
-  if (l.length > 5) more.push((l.length - 5) + ' more today');
+  if (hiddenOpen) more.push(hiddenOpen + ' more to do');
   if (tm) more.push(tm + ' for tomorrow');
-  el.innerHTML = '<div class="shead"><b>To do</b><span>' + (l.length ? (open ? open + ' left' : 'all done') : '') + '</span></div>' +
-    l.slice(0, 5).map(todoRow).join('') + (more.length ? '<button type="button" class="morel" data-act="sheet" data-v="todos">' + more.join(' · ') + '</button>' : '');
+  if (doneN && !hiddenOpen) more.push(doneN + ' done');
+  el.innerHTML = '<div class="shead"><b>To do</b><span>' + (l.length ? (open ? open + ' left' : 'All done') : '') + '</span></div>' +
+    shown.map(todoRow).join('') + (more.length ? '<button type="button" class="morel" data-act="sheet" data-v="todos">' + more.join(' · ') + '</button>' : '');
 }
 function addHTML(id) {
   id = id || 'add';
-  return '<form class="add" data-form="add" autocomplete="off"><span class="plus" aria-hidden="true">+</span><label class="sr" for="' + id + '">Add a to-do, test or homework</label>' +
-    '<input id="' + id + '" name="t" placeholder="Add a to-do, test or homework" enterkeyhint="done"><div class="addmeta"></div></form>';
+  return '<form class="add" data-form="add" autocomplete="off"><svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><label class="sr" for="' + id + '">Add a to-do, a test or homework</label>' +
+    '<input id="' + id + '" name="t" placeholder="Add anything" enterkeyhint="done"><span class="whens" role="radiogroup" aria-label="For when"></span><div class="addmeta"></div></form>';
 }
 function updateAdd(form) {
-  const inp = form.querySelector('input'), meta = form.querySelector('.addmeta'), focused = document.activeElement === inp;
+  if (!form) return;
+  const inp = form.querySelector('input'), meta = form.querySelector('.addmeta'), whens = form.querySelector('.whens');
   const p = parse(inp.value, T.addDays(T.todayKey(), S.forTomorrow ? 1 : 0));
-  if (!focused && !p) { meta.innerHTML = ''; form.classList.remove('open'); return; }
-  form.classList.add('open');
-  const whenB = (!p || !p.dateGiven) ? '<button type="button" class="wb' + (!S.forTomorrow ? ' on' : '') + '" data-act="when" data-v="0">Today</button><button type="button" class="wb' + (S.forTomorrow ? ' on' : '') + '" data-act="when" data-v="1">Tomorrow</button>' : '';
-  meta.innerHTML = whenB + (p ? '<span class="pv">' + esc(preview(p)) + '</span><button type="submit" class="addbtn">Add</button>' : '<span class="hint">Try “math test thu”</span>');
+  const dated = p && p.dateGiven;
+  whens.innerHTML = '<button type="button" role="radio" aria-checked="' + !S.forTomorrow + '" class="wb' + (!S.forTomorrow && !dated ? ' on' : '') + '" data-act="when" data-v="0">Today</button><button type="button" role="radio" aria-checked="' + S.forTomorrow + '" class="wb' + (S.forTomorrow && !dated ? ' on' : '') + '" data-act="when" data-v="1">Tomorrow</button>';
+  const show = p && (p.kind !== 'todo' || dated || p.at != null);
+  meta.innerHTML = show ? '<span class="pv">' + esc(preview(p)) + '</span><button type="submit" class="addbtn">Add</button>' : '';
+  form.classList.toggle('open', !!show);
 }
 
 /* ---------- Week ---------- */
@@ -595,7 +606,7 @@ function comingUp(items) {
   groups.forEach(g => {
     const open = !!S.open[g.lab];
     h += '<div class="grp"><div class="shead"><b>' + esc(g.lab) + '</b><span>' + g.items.length + '</span></div>' +
-      (open ? g.items : g.items.slice(0, 3)).map(it => '<div class="irow" data-id="' + esc(it.id) + '"><i class="dot' + (it.kind === 'test' ? ' acc' : '') + '"></i><span class="tt">' + esc(it.title) + '</span><span class="when">' + esc(when(it.dk)) + '</span><button type="button" class="more" data-act="imenu" aria-label="More for ' + esc(it.title) + '">⋯</button></div>').join('') +
+      (open ? g.items : g.items.slice(0, 3)).map(it => '<div class="irow" data-id="' + esc(it.id) + '"><i class="dot' + (it.kind === 'test' ? ' acc' : '') + '"></i><button type="button" class="tt" data-act="imenu" aria-label="' + esc(it.title) + ': options">' + esc(it.title) + '</button><span class="when">' + esc(when(it.dk)) + '</span></div>').join('') +
       (g.items.length > 3 ? '<button type="button" class="morel" data-act="grp" data-v="' + esc(g.lab) + '">' + (open ? 'Show fewer' : (g.items.length - 3) + ' more') + '</button>' : '') + '</div>';
   });
   return h + '</section>';
@@ -625,6 +636,7 @@ function renderSheet() {
   document.body.classList.add('locked');
   if (!fresh) root.querySelector('.sheet').scrollTop = scroll;
   if (S.sheet === 'stops' && fresh) setTimeout(() => { const i = root.querySelector('#stopq'); if (i) i.focus(); }, 50);
+  if (S.sheet === 'todos') fillAdds();
 }
 function busSheet() {
   const p0 = H && H.change; if (!p0) return '<h2 class="stitle">Change bus</h2><p class="sub">Nothing to change right now.</p>';
@@ -662,6 +674,7 @@ function todosSheet() {
   }
   return h + '</div>' + addHTML('add2');
 }
+function fillAdds() { document.querySelectorAll('form[data-form="add"]').forEach(updateAdd); }
 function menuSheet() {
   const a = S.arg || {};
   if (S.sheet === 'tmenu') {
@@ -691,13 +704,50 @@ function settingsSheet() {
     '<p class="fine">Tick ' + T.VERSION + '. Timetables come from the Ministry of Transport and your school’s website.</p>';
   return h;
 }
-function stopsSheet() {
+function stopRows(act) {
+  if (!C.bus()) return '<p class="dim">Loading the bus timetable</p>';
   const c = commute(), seen = {};
   C.homeRoutes('to', []).forEach(r => r.stops.slice(0, -1).forEach(s => { (seen[s] = seen[s] || new Set()).add(r.line.replace(/\D+$/, '')); }));
   const q = S.stopQ.trim().toLowerCase();
-  const all = Object.keys(seen).map(code => ({ code, name: C.stopName(code), lines: Array.from(seen[code]).sort() })).filter(x => !q || x.name.toLowerCase().indexOf(q) >= 0 || x.code.indexOf(q) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'he')).slice(0, 80);
+  const all = Object.keys(seen).map(code => ({ code, name: C.stopName(code), lines: Array.from(seen[code]).sort() })).filter(x => !q || x.name.toLowerCase().indexOf(q) >= 0 || x.code.indexOf(q) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const max = 60;
+  return all.slice(0, max).map(x => '<button type="button" class="stop" data-act="' + act + '" data-v="' + x.code + '"><span><b>' + esc(x.name) + '</b><span class="dim">Stop ' + x.code + ' · lines ' + x.lines.join(', ') + '</span></span>' + (c.home.stop === x.code ? '<span class="acc">✓</span>' : '') + '</button>').join('') +
+    (all.length > max ? '<p class="fine">' + (all.length - max) + ' more stops. Type to find yours.</p>' : '') + (!all.length ? '<p class="dim">No stop found. Try part of the street name, or the number on the sign.</p>' : '');
+}
+function stopsSheet() {
   return '<h2 class="stitle">Your bus stop</h2><p class="sub">Where you get on in the morning. Type a street name (in Hebrew) or the stop number from the sign.</p><input class="field acc" id="stopq" value="' + esc(S.stopQ) + '" placeholder="Search" autocomplete="off">' +
-    '<div class="stoplist">' + (C.bus() ? all.map(x => '<button type="button" class="stop" data-act="stop" data-v="' + x.code + '"><span><b>' + esc(x.name) + '</b><span class="dim">Stop ' + x.code + ' · lines ' + x.lines.join(', ') + '</span></span>' + (c.home.stop === x.code ? '<span class="acc">✓</span>' : '') + '</button>').join('') : '<p class="dim">Loading…</p>') + '</div>';
+    '<div class="stoplist">' + stopRows('stop') + '</div>';
+}
+
+/* ---------- first open: class, groups, bus stop, late ---------- */
+function renderSetup() {
+  const app = $('#app'), s = tts(), c = commute(), steps = ['class', 'groups', 'stop', 'late'];
+  const n = Math.max(1, steps.indexOf(S.step === 'wait' ? 'class' : S.step) + 1);
+  let h = '<div class="setupv"><p class="stepn">Step ' + n + ' of 4</p>';
+  if (S.step === 'class' || S.step === 'wait') {
+    if (!classList) TT.classes().then(l => { classList = l; if (S.view === 'setup') render(); });
+    h += '<h1 class="big">Which class are you in?</h1><p class="small">Your lessons and tests come straight from the school’s website.</p>';
+    if (S.step === 'wait') h += '<p class="dim pad">Getting your timetable</p>';
+    else h += classList ? '<div class="classes">' + classList.map(x => '<button type="button" class="cls' + (x.id === s.cls ? ' on' : '') + '" data-act="su-class" data-v="' + esc(x.id) + '"><bdi>' + esc(x.name) + '</bdi></button>').join('') + '</div>' : '<p class="dim pad">Loading the classes</p>';
+    h += '<button type="button" class="link" data-act="su-skip">Not at this school? Skip</button>';
+  } else if (S.step === 'groups') {
+    const groups = TT.groupSubjects(), mineHas = g => (s.mine || []).some(x => TT.norm(String(x).split('|')[0]) === g);
+    h += '<h1 class="big">Which groups are you in?</h1><p class="small">Some lessons split into groups. Tick yours, so your day starts and ends at the right time.</p><div class="pad">' +
+      groups.map(g => '<button type="button" class="chk' + (mineHas(g.s) ? ' on' : '') + '" data-act="grpPick" data-v="' + esc(g.s) + '"><i></i><span>' + esc(subj(g.s) === g.s ? g.s : subj(g.s) + ' · ' + g.s) + '</span></button>').join('') +
+      '</div><button type="button" class="done" data-act="su-next" data-v="stop">Next →</button>';
+  } else if (S.step === 'stop') {
+    h += '<h1 class="big">Where do you get the bus?</h1><p class="small">The stop where you get on in the morning. Type the street (in Hebrew) or the number on the stop sign.</p>' +
+      '<input class="field acc" id="suq" value="' + esc(S.stopQ) + '" placeholder="Search for your stop" autocomplete="off"><div class="stoplist su-list">' + stopRows('su-stop') + '</div>' +
+      '<button type="button" class="link" data-act="su-nobus">I don’t take the bus</button>';
+  } else {
+    const lateMin = s.lateMin != null ? +s.lateMin : (s.early ? Math.max(0, T.tm(s.early) - 465) : 0);
+    h += '<h1 class="big">Can you come in a bit late?</h1><p class="small">Some classes come from another city and are allowed to arrive after the first lesson starts. Leave it at 0 if you can’t.</p><div class="pad">' +
+      '<div class="srow"><span>I can arrive up to</span><span class="step"><button type="button" data-act="late" data-v="-1" aria-label="Less">−</button><b>' + lateMin + ' min late</b><button type="button" data-act="late" data-v="1" aria-label="More">+</button></span></div>' +
+      (lateMin > 0 ? '<button type="button" class="tog' + (s.lateAll ? '' : ' on') + '" data-act="lateAll"><span>Only on days that start at 07:45</span><i></i></button>' : '') +
+      '</div><button type="button" class="done" data-act="su-done">Show my day →</button>';
+  }
+  app.innerHTML = h + '</div>';
+  if (S.step === 'stop') { const i = $('#suq'); if (i && !('ontouchstart' in window)) i.focus(); }
 }
 
 /* ---------- sign in ---------- */
@@ -716,8 +766,15 @@ function rowOf(el) { const r = el.closest('.trow'); return r ? todos(r.dataset.d
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, v = el.dataset.v;
+  if (S.view === 'setup') S.suTouched = true;
   if (a === 'tab') { S.view = v; closeSheet(); render(); window.scrollTo(0, 0); return; }
   if (a === 'close') return closeSheet();
+  if (a === 'setup') { closeSheet(); S.view = 'setup'; S.step = tts().cls ? (commute().home.stop ? 'late' : 'stop') : 'class'; S.stopQ = ''; render(); window.scrollTo(0, 0); return; }
+  if (a === 'su-class') { const v2 = el.dataset.v; setTT(s => { s.cls = v2; s.mine = []; if (s.trip == null) s.trip = true; }); TT.load(v2, true); S.step = 'wait'; render(); TT.loadGroups(v2).then(g => { S.step = g && g.length ? 'groups' : 'stop'; render(); }); return; }
+  if (a === 'su-next') { S.step = el.dataset.v; S.stopQ = ''; render(); window.scrollTo(0, 0); return; }
+  if (a === 'su-stop') { const code = el.dataset.v, lines = []; C.homeRoutes('to', []).forEach(r => { const ln = r.line.replace(/\D+$/, ''); if (r.stops.indexOf(code) >= 0 && r.stops.indexOf(code) < r.stops.length - 1 && lines.indexOf(ln) < 0) lines.push(ln); }); setCommute(c => { c.home.stop = code; if (lines.length) c.home.lines = lines.sort(); }); buzz(); S.step = 'late'; render(); window.scrollTo(0, 0); return; }
+  if (a === 'su-nobus') { settings.set('tickSetupSkip', true); S.step = 'late'; render(); return; }
+  if (a === 'su-done' || a === 'su-skip') { if (a === 'su-skip') settings.set('tickSetupSkip', true); S.view = 'today'; resetPlans(); render(); window.scrollTo(0, 0); if (a === 'su-done') { drawTick(); buzz(); } return; }
   if (a === 'sheet') { if (v === 'stops') S.stopQ = ''; return openSheet(v, el.dataset.k); }
   if (a === 'undo') { if (S.undo) { const f = S.undo.fn; hideUndo(); f(); buzz(); } return; }
   if (a === 'hero') {
@@ -729,7 +786,7 @@ document.addEventListener('click', e => {
   if (a === 'tmove' || a === 'tdel') { const t = todos(S.arg.dk)[S.arg.pos]; closeSheet(); if (!t) return; if (a === 'tdel') removeTodo(t); else moveTodo(t, T.addDays(T.todayKey(), v === '1' ? 1 : 0)); return; }
   if (a === 'imenu') return openSheet('imenu', { id: el.closest('.irow').dataset.id });
   if (a === 'hwdone' || a === 'idel') { const it = schoolItems(null, 200).find(x => x.id === S.arg.id); closeSheet(); if (!it) return; if (a === 'hwdone') setHomework(it.id, true); else removeItem(it); return; }
-  if (a === 'when') { S.forTomorrow = v === '1'; const f = el.closest('form'); updateAdd(f); f.querySelector('input').focus(); return; }
+  if (a === 'when') { S.forTomorrow = v === '1'; fillAdds(); const f = el.closest('form'); if (f.querySelector('input').value) f.querySelector('input').focus(); return; }
   if (a === 'pick') { const p = S.busPlan, w = p && p.ways[+el.dataset.i]; closeSheet(); if (w) { choose(w, p); buzz(); } return; }
   if (a === 'wk') { S.weekOff = Math.max(0, S.weekOff + +v); renderWeek(); window.scrollTo(0, 0); return; }
   if (a === 'grp') { S.open[v] = !S.open[v]; renderWeek(); return; }
@@ -748,9 +805,8 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const f = e.target.closest('form[data-form="add"]'); if (f) return updateAdd(f);
   if (e.target.id === 'stopq') { S.stopQ = e.target.value; renderSheet(); }
+  if (e.target.id === 'suq') { S.stopQ = e.target.value; const l = $('.su-list'); if (l) l.innerHTML = stopRows('su-stop'); }
 });
-document.addEventListener('focusin', e => { const f = e.target.closest && e.target.closest('form[data-form="add"]'); if (f) updateAdd(f); });
-document.addEventListener('focusout', e => { const f = e.target.closest && e.target.closest('form[data-form="add"]'); if (f) setTimeout(() => { if (!f.contains(document.activeElement)) updateAdd(f); }, 150); });
 document.addEventListener('change', e => {
   if (e.target.id === 'cls') { const v = e.target.value || null; setTT(s => { s.cls = v; s.mine = []; }); if (v) TT.load(v, true); }
   if (e.target.id === 'nm') { const n = e.target.value.trim(); if (n) settings.set('name', n); }
@@ -796,15 +852,18 @@ function demoRows() {
 async function boot() {
   const id = await T.session();
   if (!id) { S.view = 'login'; render(); return; }
-  const demo = T.DEMO ? demoRows() : {};
+  const demo = T.DEMO ? (T.Q.get('demo') === 'new' ? { dashboard: {}, school: {}, settings: { name: 'Tom' } } : demoRows()) : {};
   dash = T.Row('dashboard', { demo: demo.dashboard });
   school = T.Row('school', { demo: demo.school });
   settings = T.Row('settings', { demo: demo.settings });
   C.useRow(school);
-  const again = src => { resetPlans(); if (src === 'remote' && dash.ready) rollover(); if (S.view === 'today') { tickToday(true); renderTodos(); } else if (S.view === 'week') renderWeek(); if (S.sheet && S.sheet !== 'stops' && S.sheet !== 'settings' || src === 'local') renderSheet(); };
+  const again = src => { resetPlans();
+    // a new phone or PC: the cloud copy may say you're already set up
+    if (S.view === 'setup') { if (!S.suTouched && setupDone()) { S.view = 'today'; render(); } else if (src === 'local' || src === 'tt') render(); return; } if (src === 'remote' && dash.ready) rollover(); if (S.view === 'today') { tickToday(true); renderTodos(); } else if (S.view === 'week') renderWeek(); if (S.sheet && S.sheet !== 'stops' && S.sheet !== 'settings' || src === 'local') renderSheet(); };
   dash.on(again); school.on(src => { const c = tts().cls; if (c && (!TT.data() || TT.data().cls !== c)) TT.load(c); again(src); }); settings.on(again);
   TT.onChange(() => { resetPlans(); again('tt'); });
   if (T.Q.get('tab') === 'week') S.view = 'week';
+  if ((!T.DEMO || T.Q.get('demo') === 'new') && !setupDone()) { S.view = 'setup'; S.step = tts().cls ? 'stop' : 'class'; }
   render();
   T.email().then(e => { S.email = e || ''; });
   C.load().then(() => { resetPlans(); again('tt'); });

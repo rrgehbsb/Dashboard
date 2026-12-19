@@ -6,22 +6,27 @@ struct TodoSection: View {
     @Binding var sheet: TodayView.Sheet?
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
-    static let shown = 5
+    static let shown = 3
 
     var body: some View {
         let list = app.todos(IL.today)
         let open = list.filter { !$0.done }.count
         let tomorrow = app.todos(IL.add(IL.today, 1)).filter { !$0.done }.count
+        // like the design: three open ones, plus the one you just ticked (crossed out);
+        // everything done stays in the full list
+        let shown = Array(list.filter { !$0.done || $0.id == app.lastDone }.prefix(Self.shown))
+        let hiddenOpen = open - shown.filter { !$0.done }.count
+        let hiddenDone = list.filter { $0.done }.count - shown.filter { $0.done }.count
         VStack(alignment: .leading, spacing: 0) {
-            SectionHead(title: "To do", trailing: list.isEmpty ? "" : open == 0 ? "all done" : "\(open) left")
-            ForEach(list.prefix(Self.shown)) { t in TodoRow(t: t) }
-            if list.count > Self.shown || tomorrow > 0 {
+            SectionHead(title: "To do", trailing: list.isEmpty ? "" : open == 0 ? "All done" : "\(open) left")
+            ForEach(shown) { t in TodoRow(t: t) }
+            if hiddenOpen > 0 || tomorrow > 0 || hiddenDone > 0 {
                 Button { sheet = .todos } label: {
                     HStack {
-                        Text(moreText(list.count - Self.shown, tomorrow)).font(.geist(15)).foregroundStyle(pal.sub)
+                        Text(moreText(hiddenOpen, tomorrow, hiddenDone)).font(.geist(15)).foregroundStyle(pal.sub)
                         Spacer()
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 40)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -31,10 +36,11 @@ struct TodoSection: View {
         }
     }
 
-    private func moreText(_ more: Int, _ tomorrow: Int) -> String {
+    private func moreText(_ more: Int, _ tomorrow: Int, _ done: Int) -> String {
         var parts: [String] = []
-        if more > 0 { parts.append("\(more) more today") }
+        if more > 0 { parts.append("\(more) more to do") }
         if tomorrow > 0 { parts.append("\(tomorrow) for tomorrow") }
+        if done > 0 && more == 0 { parts.append("\(done) done") }
         return parts.joined(separator: " · ")
     }
 }
@@ -60,13 +66,13 @@ struct TodoRow: View {
             .accessibilityLabel(t.done ? "Not done: \(t.text)" : "Done: \(t.text)")
 
             StrikeText(text: t.text, done: t.done)
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showWhen, let w = whenText {
                 Text(w).font(.geist(13)).foregroundStyle(pal.faint)
             }
         }
-        .frame(minHeight: 46)
+        .frame(minHeight: 44)
         .overlay(alignment: .bottom) { Hairline() }
         .contentShape(Rectangle())
         .contextMenu {
@@ -102,45 +108,41 @@ struct AddBar: View {
 
     var body: some View {
         let parsed = SmartAdd.parse(text, defaultDk: IL.add(IL.today, forTomorrow ? 1 : 0))
+        let dated = parsed?.dateGiven == true
+        let showPreview = parsed.map { $0.kind != .todo || $0.dateGiven || $0.at != nil } ?? false
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(focused ? Palette.accent : pal.faint)
-                    .frame(width: 21)
-                TextField("", text: $text, prompt: Text("Add a to-do, test or homework").foregroundStyle(pal.faint))
-                    .font(.geist(17))
+                Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(focused ? Palette.accent : pal.faint)
+                    .frame(width: 20)
+                TextField("", text: $text, prompt: Text("Add anything").foregroundStyle(pal.faint))
+                    .font(.geist(16))
                     .foregroundStyle(pal.ink)
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit { add(parsed) }
-                    .frame(minHeight: 48)
-            }
-            if focused || parsed != nil {
+                    .frame(minHeight: 44)
                 HStack(spacing: 4) {
-                    if parsed?.dateGiven != true {
-                        whenButton("Today", on: !forTomorrow) { forTomorrow = false }
-                        whenButton("Tomorrow", on: forTomorrow) { forTomorrow = true }
-                    }
-                    if let p = parsed {
-                        Text(p.preview).font(.geist(14, .medium)).foregroundStyle(pal.sub)
-                            .padding(.leading, parsed?.dateGiven == true ? 6 : 10)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Button { add(p) } label: {
-                            Text("Add").font(.geist(15, .semibold)).foregroundStyle(Palette.accent).frame(minWidth: 44, minHeight: 40)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Spacer()
-                        Text("Try “math test thu”").font(.geist(14)).foregroundStyle(pal.faint)
-                    }
+                    whenButton("Today", on: !forTomorrow && !dated) { forTomorrow = false }
+                    whenButton("Tomorrow", on: forTomorrow && !dated) { forTomorrow = true }
                 }
-                .padding(.leading, 27)
+                .fixedSize()
+            }
+            if showPreview, let p = parsed {
+                HStack(spacing: 4) {
+                    Text(p.preview).font(.geist(14, .medium)).foregroundStyle(pal.sub)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button { add(p) } label: {
+                        Text("Add").font(.geist(15, .semibold)).foregroundStyle(Palette.accent).frame(minWidth: 44, minHeight: 40)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.leading, 32)
                 .transition(.opacity)
             }
         }
         .sensoryFeedback(.success, trigger: added)
-        .animation(.easeOut(duration: 0.15), value: parsed == nil)
-        .animation(.easeOut(duration: 0.15), value: focused)
+        .animation(.easeOut(duration: 0.15), value: showPreview)
     }
 
     private func whenButton(_ title: String, on: Bool, _ act: @escaping () -> Void) -> some View {
@@ -150,7 +152,7 @@ struct AddBar: View {
                 .padding(.bottom, 3)
                 .overlay(alignment: .bottom) { if on { Rectangle().fill(Palette.accent).frame(height: 2) } }
                 .padding(.horizontal, 6)
-                .frame(minHeight: 40)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

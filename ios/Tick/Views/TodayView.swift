@@ -25,24 +25,30 @@ struct TodayView: View {
             let plan = app.plan(dk)
             let nowSec = IL.nowSec
             let cur = plan.current(now: Int(nowSec / 60), done: app.doneBlocks)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(dk)
-                    DayStrip(plan: plan, current: cur, nowMin: nowSec / 60)
-                        .padding(.top, 18)
-                    hero(plan: plan, block: cur, nowSec: nowSec)
-                        .padding(.top, 26)
-                    TodoSection(sheet: $sheet)
-                        .padding(.top, 34)
-                    footer(plan: plan, block: cur)
-                        .padding(.top, 26)
-                        .padding(.bottom, 24)
+            GeometryReader { geo in
+                // like the design: 54 pt on a 390 pt wide phone, a little smaller on narrower ones
+                let big = min(54, min(geo.size.width, 640) * 0.128)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        header(dk)
+                        DayStrip(plan: plan, current: cur, nowMin: nowSec / 60)
+                            .padding(.top, 12)
+                        hero(plan: plan, block: cur, nowSec: nowSec, size: big)
+                            .frame(minHeight: 224, alignment: .top)
+                            .padding(.top, 22)
+                        TodoSection(sheet: $sheet)
+                            .padding(.top, 10)
+                        Spacer(minLength: 24)
+                        footer(plan: plan, block: cur)
+                            .padding(.bottom, 14)
+                    }
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height, alignment: .top)
                 }
-                .padding(.horizontal, 24)
-                .frame(maxWidth: 640, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .top) {
                 if let id = tickID { BigTick().id(id).padding(.top, 110) }
             }
@@ -101,22 +107,22 @@ struct TodayView: View {
     }
 
     @ViewBuilder
-    private func hero(plan: DayPlan, block: DayPlan.Block?, nowSec: Double) -> some View {
+    private func hero(plan: DayPlan, block: DayPlan.Block?, nowSec: Double, size: CGFloat) -> some View {
         let h = heroModel(plan: plan, block: block, nowSec: nowSec)
         VStack(alignment: .leading, spacing: 0) {
-            BigSentence(text: h.big, color: UIColor(pal.ink))
+            BigSentence(text: h.big, size: size, color: UIColor(pal.ink))
             if !h.small.isEmpty {
-                Text(h.small).font(.geist(17)).foregroundStyle(pal.sub)
+                Text(h.small).font(.geist(16)).foregroundStyle(pal.sub)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)
             }
             if let a = h.arrive {
-                (Text(a.0 + " ").font(.geist(17, .semibold)).foregroundStyle(pal.ink)
-                 + Text("· " + a.1).font(.geist(17)).foregroundStyle(a.2 ? Palette.accent : pal.sub))
+                (Text(a.0 + " ").font(.geist(16, .semibold)).foregroundStyle(pal.ink)
+                 + Text("· " + a.1).font(.geist(16)).foregroundStyle(a.2 ? Color(hex: 0xFF7A4D) : pal.sub))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
-            HStack(spacing: 20) {
+            HStack(spacing: 18) {
                 if let b = h.button, let act = h.action {
                     BigLinkButton(title: b) {
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -126,9 +132,9 @@ struct TodayView: View {
                 }
                 if let p = h.changeBus { SmallLink(title: p.dir == "to" ? "Change bus" : "Change train") { sheet = .bus(p) } }
             }
-            .padding(.top, 8)
+            .padding(.top, 6)
             if !app.isSetUp && !app.demo {
-                Button { sheet = .setup } label: {
+                Button { app.setupOpen = true } label: {
                     Text("Set up your class and bus stop →").font(.geist(16, .semibold)).foregroundStyle(Palette.accent)
                         .frame(minHeight: 44)
                 }
@@ -255,35 +261,57 @@ struct TodayView: View {
     private func footer(plan: DayPlan, block: DayPlan.Block?) -> some View {
         let items = app.schoolItems(days: 10).filter { !$0.done }
         let rest = plan.rest(after: block, done: app.doneBlocks)
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 8) {
             if let first = items.first {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Tests and homework").font(.geist(14)).foregroundStyle(pal.faint)
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Circle().fill(first.kind == "test" ? Palette.accent : pal.sub).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                        Text("\(first.title) · \(IL.whenMid(first.dk))" + (items.count > 1 ? "  ·  \(items.count - 1) more this week and next" : ""))
-                            .font(.geist(16)).foregroundStyle(pal.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+                Button { NotificationCenter.default.post(name: .tickShowWeek, object: nil) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Tests and homework").font(.geist(13)).foregroundStyle(pal.faint)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill(first.kind == "test" ? Palette.accent : pal.sub).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                            Text(testsLine(first, more: items.count - 1, plan: plan))
+                                .font(.geist(15)).foregroundStyle(pal.ink)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
             Button { sheet = .day } label: {
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Rest of today").font(.geist(14)).foregroundStyle(pal.faint)
-                        Text(rest.isEmpty ? "Nothing else planned" : rest.prefix(3).map { "\($0.name) \(IL.hhmm($0.start))" }.joined(separator: " · "))
-                            .font(.geist(16)).foregroundStyle(pal.ink)
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rest of today").font(.geist(13)).foregroundStyle(pal.faint)
+                        Text(rest.isEmpty ? "Nothing else today" : rest.prefix(2).map { "\($0.name) \(IL.hhmm($0.start))" }.joined(separator: " · ") + (rest.count > 2 ? " · \(rest.count - 2) more" : ""))
+                            .font(.geist(15)).foregroundStyle(pal.ink)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(pal.faint).padding(.bottom, 3)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(pal.faint).padding(.bottom, 3)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
     }
+
+    /// "Math test Thursday · 2 h of study tonight · 1 more"
+    private func testsLine(_ first: AppModel.SchoolItem, more: Int, plan: DayPlan) -> String {
+        var s = first.title + (first.kind == "test" ? " " : " · ") + IL.whenMid(first.dk)
+        if first.kind == "test", IL.daysFrom(first.dk) >= 1, let b = plan.blocks.first(where: { $0.kind == .study && $0.id == "study-\(first.id)" }) {
+            let m = b.end - b.start
+            s += " · " + (m % 60 == 0 ? "\(m / 60) h" : m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min") + " of study " + (b.start >= 18 * 60 ? "tonight" : "today")
+        }
+        if more > 0 { s += " · \(more) more" }
+        return s
+    }
+}
+
+extension Notification.Name {
+    /// The tests line on Today opens the Week tab.
+    static let tickShowWeek = Notification.Name("tickShowWeek")
 }
 
 /// The thin line of the day, 06:00 → 23:00: done parts white, now orange, later grey.

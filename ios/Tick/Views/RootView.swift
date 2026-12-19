@@ -5,6 +5,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if app.demo && UserDefaults.standard.bool(forKey: "debugLock") { LockPreview() }
+            else if (app.signedIn || app.demo) && app.setupOpen { SetupFlow() }
             else if app.signedIn || app.demo { MainView() }
             else { LoginView() }
         }
@@ -26,6 +27,7 @@ struct MainView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onReceive(NotificationCenter.default.publisher(for: .tickShowWeek)) { _ in tab = 1 }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     UndoBar()

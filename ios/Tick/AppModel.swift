@@ -20,6 +20,11 @@ final class AppModel {
     }
     var undo: UndoItem? = nil
     var toast: String? = nil
+    /// The first-open questions (class, groups, bus stop, late) are on screen.
+    var setupOpen = false
+    /// The to-do you just ticked stays on Today, crossed out ("dk#index").
+    var lastDone: String? = nil
+    var lastDoneAt = Date.distantPast
     /// Blocks you tapped Done on, per day ("dk|blockId")
     var doneBlocks: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "tick.doneBlocks") ?? []) {
         didSet { UserDefaults.standard.set(Array(doneBlocks.filter { $0 >= IL.add(IL.today, -2) }), forKey: "tick.doneBlocks") }
@@ -29,7 +34,7 @@ final class AppModel {
 
     init() {
         demo = UserDefaults.standard.bool(forKey: "demo")
-        if demo { startDemo() }
+        if demo { startDemo(); if UserDefaults.standard.bool(forKey: "demoNew") { setupOpen = true } }
         else if supa.session != nil { startRows() }
     }
 
@@ -52,7 +57,7 @@ final class AppModel {
         try await supa.signUp(name: name, email: email, password: password)
         startRows()
         // the same first settings the website writes for a new account
-        try? await supa.patchRow("settings", ["name": .str(name), "ui": "v3", "v3Archive": 1, "setupDone": true, "lang": "en",
+        try? await supa.patchRow("settings", ["name": .str(name), "ui": "tick", "v3Archive": 1, "setupDone": true, "lang": "en",
                                               "_pushAt": .num((Date().timeIntervalSince1970 * 1000).rounded())])
         try? await supa.patchRow("_migrated", ["done": true, "newUser": true, "at": .str(ISO8601DateFormatter().string(from: Date()))])
         await wake()
@@ -76,6 +81,8 @@ final class AppModel {
         async let b: Void = pullAll()
         _ = await (a, b)
         if !demo { rollover() }
+        // a new account (or one that never finished setting up): ask the few questions first
+        if !demo, needsSetup { setupOpen = true }
         await school.load(cls: schoolSettings.cls)
         refreshTrips()
         startPolling()
@@ -149,6 +156,10 @@ final class AppModel {
     }
 
     var isSetUp: Bool { schoolSettings.cls != nil && commute.stop != nil }
+    /// Chose "skip" or "I don't take the bus" during setup (synced, so other devices don't ask again).
+    var setupSkipped: Bool { settingsRow?.get("tickSetupSkip")?.truthy ?? false }
+    var needsSetup: Bool { !isSetUp && !setupSkipped }
+    func skipSetup() { settingsRow?.set("tickSetupSkip", .bool(true)) }
 
     // MARK: to-dos (uid:dashboard → goals:YYYY-MM-DD = [{text, done, …}])
 
@@ -191,6 +202,7 @@ final class AppModel {
         var l = list(t.dk)
         guard t.index < l.count else { return }
         let was = l[t.index]["done"]?.truthy ?? false
+        if !was { lastDone = t.id; lastDoneAt = Date() }
         l[t.index].set("done", .bool(!was))
         save(t.dk, l)
         if !was {
@@ -491,5 +503,10 @@ final class AppModel {
             "dashboard:school:v1:assignments": .arr([.obj(["id": "a1", "subjectId": "m", "title": "Worksheet 4", "dueDate": .str(IL.add(t, 2)), "status": "Not started"])])
         ])
         settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom"])
+        if UserDefaults.standard.bool(forKey: "demoNew") {
+            // -demoNew YES: a brand-new account (empty), to test the first-open questions
+            dash = CloudRow(area: "dashboard", supa: nil, demo: [:])
+            schoolRow = CloudRow(area: "school", supa: nil, demo: [:])
+        }
     }
 }

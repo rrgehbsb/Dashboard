@@ -56,7 +56,7 @@ struct StrikeText: View {
     @Environment(\.pal) private var pal
     var body: some View {
         Text(text)
-            .font(.geist(17))
+            .font(.geist(16))
             .foregroundStyle(done ? pal.faint : pal.ink)
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .leading) {
@@ -126,7 +126,7 @@ struct SectionHead: View {
     @Environment(\.pal) private var pal
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.geist(16, .semibold)).foregroundStyle(pal.ink)
+            Text(title).font(.geist(15, .semibold)).foregroundStyle(pal.ink)
             Spacer()
             Text(trailing).font(.geist(14)).foregroundStyle(pal.faint)
         }
