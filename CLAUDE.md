@@ -6,7 +6,9 @@ A personal life-dashboard **PWA**. One owner uses it daily, installed as a home-
 
 ## 0. Where we left off (read this first)
 
-**2026-12-19: the owner is moving to a native iPhone app ("Tick", in `ios/`, see §10).** They found the web app messy, generic and laggy and stopped using it. The website stays live for Android friends and keeps working on the same data. The v3 notes below describe the website.
+**2026-12-19: the owner is moving to a native iPhone app ("Tick", in `ios/`, see §10).** They found the web app messy, generic and laggy and stopped using it. The website stays live for Android friends and keeps working on the same data.
+
+**v3.0.0 (2026-12-19): the website is now Tick too, at `/tick/`** (see §11). `/`, `/v3/` and `login.html` all send people there (`/v3/?v3` and `/index.html?classic` still open the old designs). The v3 notes below describe the older v3 pages, which stay reachable.
 
 **State on 2026-10-18: v2.8.0 is live.** A big redesign ("v3") is in progress. The new design runs **next to** the classic app, and the user can switch between them at any time.
 
@@ -322,3 +324,23 @@ ios/Shared/                compiled into both: Theme (fonts/colours), TripActivi
 - **Design rules (owner-approved, Dec 2026 canvas rounds):** dark default + light option, one orange accent `#FF5A1F`, Syne ExtraBold for the big sentence ("Leave in 2:58."), Geist for UI, Geist Mono for times. No rounded cards, no pill buttons, no spaced-caps labels, **never truncate text with "…"**. Time blocks end by the clock; "Done →" is optional. Every action gets an Undo bar. Done to-dos stay visible (crossed out); unfinished ones roll over (same rollover rule as v3).
 - **Build/test without a phone:** `xcodebuild -project ios/Tick.xcodeproj -scheme Tick -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build`, install with `xcrun simctl install`, launch with `xcrun simctl launch <device> io.github.rrgehbsb.tick -demo YES -fakeNow 2026-12-21T06:40` (sample data, nothing saved, pretend time). Extra test args: `-tab 1`, `-sheet day|todos|settings|bus`, `-debugLock YES` (lock-screen card preview), `-tick.light YES`.
 - **Not built yet (planned order):** Friends tab (shared trips, live location, train switches with "Join them", 12:45 school → home switch), Gym & food (keep simple), recaps, Study Hub. **All accounts and data were reset on 2026-12-19** at the owner's request (everyone starts fresh). A copy of the old data is kept in the private Postgres schema `backup_2026_12` (not reachable through the API); drop it with `drop schema backup_2026_12 cascade;` only when the owner says so.
+
+---
+
+## 11. Tick on the web (`tick/`)
+
+The same app as the iPhone one, for Android friends and the PC. Vanilla JS, no build.
+```
+tick/index.html   shell: Supabase vendor script + single-client patch + acctGuard4, fonts, ?debug error bar
+tick/core.js      window.TK: Israel time (Intl, Asia/Jerusalem), sign-in / sign-up (/api/account), Row() (port of
+                  v3 Row, saves via app_state_patch), startSync. Also the small window.DASH that v3/commute.js
+                  and v3/timetable.js need (they are reused as the engine).
+tick/app.js       screens: Today (strip, big sentence, to-dos, one add box), Week (+ Coming up), sheets (change
+                  bus, day, to-dos, settings, stop picker), the trip planner and SmartAdd parser (ports of
+                  ios/Tick/Engine), undo bar.
+tick/tick.css     the iPhone app's look (tokens per ios/Shared/Theme.swift).
+tick/fonts/       Syne ExtraBold, Geist, Geist Mono (OFL).
+```
+- Same rows and keys as the iPhone app (§10). Change one, change both: the planner, day plan, hero sentences and parser mirror the Swift files.
+- Test: `node tools/serve.js .`, then `/tick/?demo&now=2026-12-21T06:40` (sample data, no writes, pretend time); `&tab=week`, `&sheet=bus|day|todos|settings`, `&debug` (error bar). Headless Chrome can't go below 500 px wide by window size, so emulate the phone through DevTools (`Emulation.setDeviceMetricsOverride`).
+

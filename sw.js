@@ -1,11 +1,22 @@
 // Dashboard Service Worker
 // Bump CACHE_VERSION on each deploy to force cache refresh
-const CACHE_VERSION = 'v2.9.22';
+const CACHE_VERSION = 'v3.0.0';
 const CACHE_NAME = `dashboard-${CACHE_VERSION}`;
 
 // Files to pre-cache on install
-const V3 = '?v=2.9.22';
+const V3 = '?v=3.0.0';
+const TK = '?v=3.0.0';
 const PRECACHE = [
+  '/tick/',
+  '/tick/tick.css' + TK,
+  '/tick/core.js' + TK,
+  '/tick/app.js' + TK,
+  '/tick/fonts/Syne-ExtraBold.ttf',
+  '/tick/fonts/Geist-Regular.ttf',
+  '/tick/fonts/Geist-Medium.ttf',
+  '/tick/fonts/Geist-SemiBold.ttf',
+  '/tick/fonts/GeistMono-Medium.ttf',
+  '/tick/icon.svg',
   '/v3/',
   '/v3/app.css' + V3,
   '/v3/core.js' + V3,
@@ -42,7 +53,7 @@ const PRECACHE = [
 // URL, so they are served from the cache instantly. Pages stay network-first.
 function isImmutable(url) {
   const p = url.pathname;
-  return p.startsWith('/v3/vendor/') || p.startsWith('/v3/fonts/') || (p.startsWith('/v3/') && !p.startsWith('/v3/data/') && url.searchParams.has('v'));
+  return p.startsWith('/v3/vendor/') || p.startsWith('/v3/fonts/') || p.startsWith('/tick/fonts/') || ((p.startsWith('/v3/') || p.startsWith('/tick/')) && !p.startsWith('/v3/data/') && url.searchParams.has('v'));
 }
 
 // The page asks a waiting worker to take over immediately (installed iOS apps
@@ -104,7 +115,7 @@ self.addEventListener('fetch', e => {
     const net = fetch(request).then(save);
     e.respondWith(new Promise(resolve => {
       let done = false;
-      const fallback = () => caches.match(request).then(hit => hit || (url.pathname.startsWith('/v3') ? caches.match('/v3/') : null));
+      const fallback = () => caches.match(request).then(hit => hit || (url.pathname.startsWith('/tick') ? caches.match('/tick/') : url.pathname.startsWith('/v3') ? caches.match('/v3/') : null));
       const timer = setTimeout(() => fallback().then(hit => { if (hit && !done) { done = true; resolve(hit); } }), 2500);
       net.then(r => { if (!done) { done = true; clearTimeout(timer); resolve(r); } })
         .catch(() => fallback().then(hit => { if (!done) { done = true; clearTimeout(timer); resolve(hit || Response.error()); } }));
@@ -127,7 +138,7 @@ self.addEventListener('push', e => {
   const options = {
     body: data.body || '',
     badge: '/badge-96.png',
-    data: { url: data.url || '/v3/' },
+    data: { url: data.url || '/tick/' },
   };
   if (data.icon) options.icon = data.icon;
   if (data.tag) { options.tag = data.tag; options.renotify = true; }
@@ -136,7 +147,7 @@ self.addEventListener('push', e => {
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || '/v3/', self.location.origin).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || '/tick/', self.location.origin).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => c.url.startsWith(self.location.origin));
     if (open) return open.focus().then(c => (c && c.navigate ? c.navigate(url) : c)).catch(() => clients.openWindow(url));

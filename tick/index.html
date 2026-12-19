@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-look="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0E0E10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tick">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/tick/apple-touch-icon.png">
+<link rel="icon" href="/tick/icon.svg" type="image/svg+xml">
+<title>Tick</title>
+<script>(function(){try{if(JSON.parse(localStorage.getItem('tick:light')))document.documentElement.setAttribute('data-look','light');}catch(e){}})();</script>
+<script src="/v3/vendor/supabase-2.116.0.js"></script>
+<script>(function(){var s=window.supabase;if(s&&s.createClient&&!s.__oneClient){s.__oneClient=true;var o=s.createClient.bind(s),c={};s.createClient=function(u,k,op){var q=String(u)+"|"+String(k);return c[q]||(c[q]=o(u,k,op));};}})();</script>
+<script>/*__acctGuard4*/(function(){try{var real=null;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!/^sb-.*-auth-token$/.test(k))continue;try{var v=localStorage.getItem(k);if(v&&v.slice(0,7)==="base64-"){try{v=decodeURIComponent(escape(atob(v.slice(7))));}catch(e){try{v=atob(v.slice(7));}catch(e2){}}}var raw=JSON.parse(v);if(raw){if(raw.user&&raw.user.id)real=raw.user.id;else{var jwt=raw.access_token||(raw.currentSession&&raw.currentSession.access_token);if(jwt){var pp=JSON.parse(atob(jwt.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(pp&&pp.sub)real=pp.sub;}}}}catch(e){}if(real)break;}if(!real)return;localStorage.setItem("_dashUid",real);localStorage.setItem("_dashDataOwner",real);}catch(e){}})();</script>
+<link rel="preload" href="/tick/fonts/Syne-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/tick/fonts/Geist-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/tick/tick.css?v=3.0.0">
+</head>
+<body>
+<div id="app"><div class="boot" aria-hidden="true"></div></div>
+<div id="err" class="err" role="alert"></div>
+<script>if(/[?&]debug/.test(location.search)){var E=function(m){var b=document.getElementById("err");if(b)b.textContent+=" "+m;};addEventListener("error",function(e){E((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+e.lineno);});addEventListener("unhandledrejection",function(e){E("promise: "+(e.reason&&e.reason.message||e.reason));});}</script>
+<script src="/tick/core.js?v=3.0.0"></script>
+<script src="/v3/commute.js?v=3.0.0"></script>
+<script src="/v3/timetable.js?v=3.0.0"></script>
+<script src="/tick/app.js?v=3.0.0"></script>
+</body>
+</html>
