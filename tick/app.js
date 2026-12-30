@@ -251,10 +251,10 @@ const sch = k => { const a = school && school.get('dashboard:school:v1:' + k); r
 const subjectName = id => { const s = sch('subjects').find(x => x && x.id === id); return s ? s.name : ''; };
 function schoolItems(from, days) {
   from = from || T.todayKey();
-  const to = T.addDays(from, days == null ? 120 : days), out = [], ownDays = new Set(), linked = new Set();
+  const to = T.addDays(from, days == null ? 120 : days), out = [], own = {}, linked = new Set();
   sch('tests').forEach(t => {
     if (!t || t.deleted || !t.testDate) return;
-    ownDays.add(t.testDate); if (t.calUid) linked.add(t.calUid);
+    (own[t.testDate] = own[t.testDate] || []).push(subjectName(t.subjectId) + ' ' + (t.name || '')); if (t.calUid) linked.add(t.calUid);
     if (t.testDate >= from && t.testDate <= to) out.push({ id: t.id, kind: 'test', title: t.name || 'Test', dk: t.testDate, cal: false, done: false });
   });
   sch('assignments').forEach(a => {
@@ -264,12 +264,22 @@ function schoolItems(from, days) {
   });
   const hidden = new Set(tts().hidden || []);
   (TT.tests(tts()) || []).forEach(t => {
-    if (t.date < from || t.date > to || hidden.has(t.uid) || linked.has(t.uid) || ownDays.has(t.date)) return;
-    const su = TT.testSubject ? TT.testSubject(t) : t.subject;
-    out.push({ id: t.uid, kind: 'test', title: su ? subj(su) + (t.quiz ? ' quiz' : ' test') : t.title, dk: t.date, cal: true, done: false });
+    if (t.date < from || t.date > to || hidden.has(t.uid) || linked.has(t.uid)) return;
+    const su = TT.testSubject ? TT.testSubject(t) : t.subject, title = su ? subj(su) + (t.quiz ? ' quiz' : ' test') : t.title;
+    if ((own[t.date] || []).some(n => sameTest(n, [title, su, t.title]))) return;
+    // the school lists one test once per group: show it once
+    const twin = out.find(x => x.cal && x.dk === t.date && x.title === title);
+    if (twin) { twin.ids.push(t.uid); return; }
+    out.push({ id: t.uid, ids: [t.uid], kind: 'test', title, dk: t.date, cal: true, done: false });
   });
   return out.sort((a, b) => (a.dk + (a.kind === 'test' ? 0 : 1)).localeCompare(b.dk + (b.kind === 'test' ? 0 : 1)));
 }
+// Your own "bio test" stands in for the calendar's "Biology test", but never hides a different one that day.
+const bareTest = s => String(s || '').toLowerCase().split(/[\s,.:·\-–]+/).filter(w => w && !TESTW.has(w)).join(' ');
+function sameTest(mine, names) { const a = Array.from(new Set(bareTest(mine).split(' '))).filter(Boolean); return !a.length || names.some(n => { const b = bareTest(n); return b && a.some(w => w.length > 1 && b.split(' ').some(x => x.indexOf(w) === 0 || w.indexOf(x) === 0)); }); }
+// Homework from the last week that isn't done yet: it stays with today until it is.
+const lateHw = () => schoolItems(T.addDays(T.todayKey(), -7), 6).filter(x => x.kind === 'hw' && !x.done);
+const findItem = id => schoolItems(T.addDays(T.todayKey(), -7), 207).find(x => x.id === id);
 function subjectId(n) {
   if (!n) return null;
   const subs = sch('subjects').slice(), l = n.toLowerCase();
@@ -297,8 +307,8 @@ function setHomework(id, done) {
 }
 function removeItem(it) {
   if (it.cal) {
-    setTT(s => { s.hidden = (s.hidden || []).concat([it.id]); });
-    return offerUndo('Hidden', () => setTT(s => { s.hidden = (s.hidden || []).filter(x => x !== it.id); }));
+    setTT(s => { s.hidden = (s.hidden || []).concat(it.ids); });
+    return offerUndo('Hidden', () => setTT(s => { s.hidden = (s.hidden || []).filter(x => it.ids.indexOf(x) < 0); }));
   }
   const key = it.kind === 'test' ? 'tests' : 'assignments', before = sch(key);
   school.set('dashboard:school:v1:' + key, before.filter(x => x.id !== it.id));
@@ -306,6 +316,18 @@ function removeItem(it) {
 }
 
 /* ================= the day as blocks ================= */
+// Where a study session fits between `from` and bedtime, around what's busy: the first gap
+// that holds all of it, else the longest gap (shorter session), else nothing. Never past bedtime.
+function studySlot(from, bed, busy, len) {
+  const up = m => Math.ceil(m / 15) * 15, gaps = [];
+  let at = from;
+  busy.slice().sort((a, b) => a[0] - b[0]).forEach(b => { if (b[1] <= at) return; if (b[0] > at) gaps.push([at, Math.min(b[0], bed)]); at = Math.max(at, up(b[1] + 15)); });
+  gaps.push([at, bed]);
+  const size = g => Math.floor((g[1] - g[0]) / 15) * 15;
+  const g = gaps.find(x => size(x) >= len) || gaps.reduce((a, b) => (size(b) > size(a) ? b : a));
+  const n = Math.min(len, size(g));
+  return n >= 30 ? [g[0], g[0] + n] : null;
+}
 function buildPlan(k) {
   const p = { dk: k, blocks: [], times: dayTimes(k), holiday: TT.holidayOn(k) ? TT.holidayOn(k).title : null, morning: null, afternoon: null };
   let homeAt = null;
@@ -328,21 +350,20 @@ function buildPlan(k) {
   // first and hobbies after (or the other way round), never on top of them.
   const q15 = m => Math.ceil(m / 15) * 15;
   let at = q15((homeAt || 960) + 30);
+  const tm = morning(T.addDays(k, 1)), bed = tm ? Math.min(1410, Math.max(1260, tm.pick.leave - 45 - 480 + 1440)) : 1380;
   const busy = rt.filter(r => r.end > at).map(r => [r.start, r.end]);
   if (!studyFirst() && busy.length) at = q15(Math.max.apply(null, busy.map(x => x[1])) + 15);
   schoolItems(T.addDays(k, 1), 2).filter(x => x.kind === 'test').slice(0, 3).forEach(t => {
     const d = T.daysFrom(t.dk, k), len = studyMinutes(d), s = t.title.replace(/ (test|quiz)$/, '');
     if (!len) return;
-    for (let g = 0; g < 8; g++) { const b = busy.find(x => at < x[1] && at + len > x[0]); if (!b) break; at = q15(b[1] + 15); }
-    p.blocks.push({ id: 'study-' + t.id, kind: 'study', start: at, end: at + len, name: 'Study ' + s, note: span(len) + ' · test ' + whenMid(t.dk) });
-    at += len + 15;
+    const g = studySlot(at, bed, busy, len); if (!g) return;
+    p.blocks.push({ id: 'study-' + t.id, kind: 'study', start: g[0], end: g[1], name: 'Study ' + s, note: span(g[1] - g[0]) + ' · test ' + whenMid(t.dk) });
+    busy.push(g);
   });
   todos(k).forEach(t => { if (t.at != null && !t.done) p.blocks.push({ id: 'task-' + t.i, kind: 'task', start: t.at, end: t.at + 45, name: t.text, note: '', todo: t }); });
-  const tm = morning(T.addDays(k, 1));
   if (tm) {
-    const wake = tm.pick.leave - 45, sl = Math.min(1410, Math.max(1260, wake - 480 + 1440));
-    p.blocks.push({ id: 'sleep', kind: 'sleep', start: sl, end: sl + 15, name: 'Sleep', note: '8 h before tomorrow’s ' + (tm.pick.bus ? 'bus ' + hhmm(tm.pick.bus.at) : 'train ' + hhmm(tm.pick.train.dep)) });
-  } else p.blocks.push({ id: 'sleep', kind: 'sleep', start: 1380, end: 1395, name: 'Sleep', note: 'nothing early tomorrow' });
+    p.blocks.push({ id: 'sleep', kind: 'sleep', start: bed, end: bed + 15, name: 'Sleep', note: '8 h before tomorrow’s ' + (tm.pick.bus ? 'bus ' + hhmm(tm.pick.bus.at) : 'train ' + hhmm(tm.pick.train.dep)) });
+  } else p.blocks.push({ id: 'sleep', kind: 'sleep', start: bed, end: bed + 15, name: 'Sleep', note: 'nothing early tomorrow' });
   p.blocks.sort((a, b) => a.start - b.start || a.end - b.end);
   return p;
 }
@@ -359,6 +380,9 @@ const DAYS = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2
   'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
 const MONTHS = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
 const TESTW = new Set(['test', 'exam', 'quiz', 'מבחן', 'בוחן', 'מבדק']), HWW = new Set(['hw', 'homework', 'ש"ב', 'שיעורי', 'worksheet']);
+// "1.5 l milk", "3.5 km", "ex 2.4": a number, not a date or a time
+const UNITS = new Set(['l', 'liter', 'liters', 'litre', 'litres', 'ml', 'kg', 'kilo', 'kilos', 'g', 'gr', 'gram', 'grams', 'km', 'm', 'cm', 'h', 'hr', 'hrs', 'hour', 'hours', 'min', 'mins', 'minutes', 'cup', 'cups', '%', 'ליטר', 'קילו', 'ק"ג', 'ק"מ', 'שעות', 'שעה']);
+const NUMW = new Set(['ch', 'chapter', 'ex', 'exercise', 'exercises', 'page', 'pages', 'p', 'section', 'unit', 'question', 'questions', 'q', 'תרגיל', 'תרגילים', 'פרק', 'עמוד', 'שאלה', 'סעיף']);
 function parse(raw, def) {
   const text = String(raw || '').trim(); if (!text) return null;
   const today = T.todayKey(), words = text.split(/\s+/), low = words.map(w => w.toLowerCase().replace(/[,.!?]+$/, '')), used = new Set();
@@ -375,9 +399,10 @@ function parse(raw, def) {
   const yearOf = s => { const n = parseInt(s, 10); return !isNaN(n) && String(n) === s && (n >= 2000 || (n >= 24 && n < 100)) ? n : null; };
   for (let i = 0; i < low.length; i++) {
     const w = low[i], nx = low[i + 1] || '', nx2 = low[i + 2] || '';
+    if (/^\d{1,2}\.\d{1,2}$/.test(w) && (UNITS.has(nx) || NUMW.has(low[i - 1]))) continue;
     if (k == null) {
       if (['today', 'tonight', 'היום', 'הערב'].indexOf(w) >= 0) { k = today; mark(i, i); }
-      else if (['tomorrow', 'tmrw', 'tmr', 'tom', 'מחר'].indexOf(w) >= 0) { k = T.addDays(today, 1); mark(i, i); }
+      else if (['tomorrow', 'tmrw', 'tmr', 'מחר'].indexOf(w) >= 0) { k = T.addDays(today, 1); mark(i, i); }
       else if (w === 'next' && nx === 'week') { k = T.addDays(today, 7); mark(i, i + 1); }
       else if (w === 'next' && nx in DAYS) { let off = (DAYS[nx] - T.weekday(today) + 7) % 7 || 7; if (T.weekday(today) + off <= 6) off += 7; k = T.addDays(today, off); mark(i, i + 1); }
       else if (w in DAYS) { const off = (DAYS[w] - T.weekday(today) + 7) % 7 || 7; k = T.addDays(today, off); mark(i, i); if (i > 0 && ['on', 'this', 'ב', 'יום', 'ביום'].indexOf(low[i - 1]) >= 0) mark(i - 1, i - 1); }
@@ -485,7 +510,7 @@ function hero(p, b, nowS) {
     if (ch) small += (small ? ' · ' : '') + ch + (ch === 1 ? ' change' : ' changes') + ' today';
     return { big: 'School till ' + hhmm(b.end) + '.', small, button: 'Done', act: () => markDone(b, k) };
   }
-  if (b.kind === 'study') return { big: now >= b.start ? b.name + '. ' + span(b.end - b.start) + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: cap(b.note) + (studyFirst() ? '. Hobbies after.' : '.'), button: 'Done', act: () => markDone(b, k) };
+  if (b.kind === 'study') return { big: now >= b.start ? b.name + ' till ' + hhmm(b.end) + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: cap(b.note) + (studyFirst() ? '. Hobbies after.' : '.'), button: 'Done', act: () => markDone(b, k) };
   if (b.kind === 'routine') return { big: now >= b.start ? b.name + ' till ' + hhmm(b.end) + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: '', button: now >= b.start ? 'Done' : null, act: () => markDone(b, k) };
   if (b.kind === 'task') {
     if (now < b.start && b.name.length > 18) return { big: 'Free till ' + hhmm(b.start) + '.', small: 'Then ' + lowFirst(b.name) + '.' };
@@ -863,24 +888,24 @@ function keepTyping(fn) {
 /* ---------- Week ---------- */
 function renderWeek() {
   const today = T.todayKey(), sun = T.addDays(today, -T.weekday(today)), days = [0, 1, 2, 3, 4, 5, 6].map(i => T.addDays(sun, i)), sat = days[6];
-  const items = schoolItems(sun, 220).filter(x => !x.done);
+  const items = schoolItems(sun, 220).filter(x => !x.done), late = lateHw();
   const range = mnum(sun) === mnum(sat) ? dnum(sun) + '–' + dnum(sat) + ' ' + MON_L[mnum(sun) - 1] : dnum(sun) + ' ' + MON_L[mnum(sun) - 1] + ' – ' + dnum(sat) + ' ' + MON_L[mnum(sat) - 1];
   if (S.dayOpen === null) S.dayOpen = today;
   let h = '<div class="week">' + pageHead('This week', range) + focusBlock(items.filter(x => x.dk >= today)) + '<div class="wdays">';
   const now = T.nowMin(), pct = m => Math.max(0, Math.min(100, (m - 360) / 1020 * 100));
   days.forEach(k => {
     const isT = k === today, past = k < today, open = S.dayOpen === k, p = buildPlan(k), blocks = p.blocks.filter(b => b.kind !== 'wake' && b.kind !== 'sleep');
-    const its = items.filter(x => x.dk === k), first = p.times ? p.times.start : 480;
-    const parts = its.map(x => x.kind === 'test' ? x.title : x.title + ' due').concat(blocks.filter(b => ['school', 'study', 'routine', 'task'].indexOf(b.kind) >= 0).map(b => b.name + ' ' + hhmm(b.start)));
+    const its = items.filter(x => x.dk === k && !(past && x.kind === 'hw')), lates = isT ? late : [], first = p.times ? p.times.start : 480;
+    const parts = its.map(x => x.kind === 'test' ? x.title : x.title + ' due').concat(lates.map(x => x.title + ' was due ' + whenMid(x.dk)), blocks.filter(b => ['school', 'study', 'routine', 'task'].indexOf(b.kind) >= 0).map(b => b.name + ' ' + hhmm(b.start)));
     const sum = parts.length ? parts.map(iso).join(' · ') : (p.holiday ? 'No school · ' + iso(p.holiday) : 'Free day');
     const strip = '<span class="mstrip"><i class="track"></i>' + blocks.map(b => '<i class="seg" style="left:' + pct(b.start).toFixed(2) + '%;width:' + Math.max(0.8, pct(b.end) - pct(b.start)).toFixed(2) + '%;background:' + (past ? 'var(--ink)' : isT ? (b.end <= now ? 'var(--ink)' : b.start <= now + 90 ? 'var(--acc)' : 'var(--future)') : 'var(--future)') + '"></i>').join('') +
       its.map(x => '<i class="due" style="left:' + pct(x.kind === 'test' ? first + 45 : first).toFixed(2) + '%"></i>').join('') + '</span>';
     h += '<div class="wday"><button type="button" class="wrow" data-act="dayopen" data-v="' + k + '" aria-expanded="' + open + '"><span class="wdn"><b class="' + (isT ? 'acc' : '') + '">' + (isT ? 'Today' : DAY_S[T.weekday(k)]) + '</b><span>' + dnum(k) + '</span></span><span class="wmid">' + strip + '<span class="wsum' + (past ? ' past' : '') + '">' + esc(sum) + '</span></span><span class="ring' + (open ? ' on' : '') + '">' + ICON.chev + '</span></button>';
     if (open) {
       const rows = blocks.map(b => ({ t: b.start, n: b.kind === 'tripTo' ? 'Leave · ' + b.name : b.kind === 'tripHome' ? 'Ride home · home ' + hhmm(b.end) : b.kind === 'task' ? b.name : b.name + ' until ' + hhmm(b.end), due: false }))
-        .concat(its.map(x => ({ t: x.kind === 'test' ? first + 45 : first, n: x.kind === 'test' ? x.title : x.title + ' due', due: true })))
+        .concat(its.map(x => ({ t: x.kind === 'test' ? first + 45 : first, n: x.kind === 'test' ? x.title : x.title + ' due', due: true, it: x })), lates.map(x => ({ t: -1, n: x.title + ' was due ' + whenMid(x.dk), due: true, it: x })))
         .concat(todos(k).filter(t => !t.done && t.at == null).map(t => ({ t: 1440, n: t.text, due: false }))).sort((a, b) => a.t - b.t);
-      h += '<div class="wopen">' + (rows.length ? rows.map(r => '<div class="wit"><span>' + (r.t >= 1440 ? '' : hhmm(r.t)) + '</span><span class="' + (r.due ? 'due' : '') + '">' + esc(r.n) + '</span></div>').join('') : '<div class="wit"><span></span><span class="dim">Nothing planned</span></div>') + '</div>';
+      h += '<div class="wopen">' + (rows.length ? rows.map(r => '<div class="wit' + (r.it ? ' irow" data-id="' + esc(r.it.id) : '') + '"><span>' + (r.t >= 1440 || r.t < 0 ? '' : hhmm(r.t)) + '</span>' + (r.it ? '<button type="button" class="due" data-act="imenu" aria-label="' + esc(r.n) + ': options">' + esc(r.n) + '</button>' + (r.it.kind === 'hw' ? '<button type="button" class="ul" data-act="hwtick" aria-label="' + esc(r.it.title) + ': done">Done</button>' : '') : '<span>' + esc(r.n) + '</span>') + '</div>').join('') : '<div class="wit"><span></span><span class="dim">Nothing planned</span></div>') + '</div>';
     }
     h += '</div>';
   });
@@ -1222,10 +1247,10 @@ function tickToday(force) {
   } else $('#big').textContent = h.big;
 }
 function renderFoot(p, b) {
-  const items = schoolItems(null, 10).filter(x => !x.done), r = rest(p, b), first = items[0];
+  const next = schoolItems(null, 10).filter(x => !x.done), isSoon = x => T.daysFrom(x.dk) <= 1, items = next.filter(isSoon).concat(lateHw(), next.filter(x => !isSoon(x))), r = rest(p, b), first = items[0], late = first && first.dk < T.todayKey();
   let study = '';
-  if (first && first.kind === 'test') { const sb = p.blocks.find(x => x.kind === 'study' && x.id === 'study-' + first.id); if (sb && T.daysFrom(first.dk) >= 1) study = ' · ' + span(sb.end - sb.start) + ' of study ' + (sb.start >= 1080 ? 'tonight' : 'today'); }
-  $('#foot').innerHTML = (first ? '<button type="button" class="fi" data-act="tab" data-v="week"><span class="lab">Tests and homework</span><span class="line"><i class="dot' + (first.kind === 'test' ? ' acc' : '') + '"></i><span>' + esc(first.title + (first.kind === 'test' ? ' ' : ' · ') + whenMid(first.dk) + study + (items.length > 1 ? ' · ' + (items.length - 1) + ' more' : '')) + '</span></span></button>' : '') +
+  if (first && first.kind === 'test') { const sb = p.blocks.find(x => x.kind === 'study' && x.id === 'study-' + first.id); if (sb && T.daysFrom(first.dk) >= 1 && sb.end > T.nowMin() && !isDone(p.dk, sb)) study = ' · ' + span(sb.end - sb.start) + ' of study ' + (sb.start >= 1080 ? 'tonight' : 'today'); }
+  $('#foot').innerHTML = (first ? '<button type="button" class="fi" data-act="goitem" data-v="' + first.dk + '"><span class="lab">Tests and homework</span><span class="line"><i class="dot' + (first.kind === 'test' ? ' acc' : '') + '"></i><span>' + esc(first.title + (first.kind === 'test' ? ' ' : late ? ' · was due ' : ' · ') + whenMid(first.dk) + study + (items.length > 1 ? ' · ' + (items.length - 1) + ' more' : '')) + '</span></span></button>' : '') +
     '<button type="button" class="fi row" data-act="sheet" data-v="day"><span><span class="lab">Rest of today</span><span class="line">' + esc(r.length ? r.slice(0, 2).map(x => x.name + ' ' + hhmm(x.start)).join(' · ') + (r.length > 2 ? ' · ' + (r.length - 2) + ' more' : '') : 'Nothing else today') + '</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
 }
 function todoRow(t) {
@@ -1350,7 +1375,7 @@ function menuSheet() {
     const t = todos(a.dk)[a.pos]; if (!t) return '';
     return '<h2 class="stitle small">' + esc(t.text) + '</h2>' + (t.dk === T.todayKey() ? '<button type="button" class="mrow" data-act="tmove" data-v="1">Move to tomorrow</button>' : '<button type="button" class="mrow" data-act="tmove" data-v="0">Move to today</button>') + '<button type="button" class="mrow warn" data-act="tdel">Delete</button>';
   }
-  const it = schoolItems(null, 200).find(x => x.id === a.id); if (!it) return '';
+  const it = findItem(a.id); if (!it) return '';
   return '<h2 class="stitle small">' + esc(it.title) + '</h2>' + (it.kind === 'hw' ? '<button type="button" class="mrow" data-act="hwdone">Done</button>' : '') + '<button type="button" class="mrow warn" data-act="idel">' + (it.cal ? 'Hide' : 'Delete') + '</button>';
 }
 let classList = null;
@@ -1418,6 +1443,14 @@ document.addEventListener('click', e => {
   const a = el.dataset.act, v = el.dataset.v;
   if (S.view === 'setup') S.suTouched = true;
   if (a === 'tab') { S.view = v; closeSheet(); render(); window.scrollTo(0, 0); if (v === 'friends') loadFriends(true); return; }
+  if (a === 'goitem') { // straight to the day it's due (late homework waits on today)
+    const t = T.todayKey(), sat = T.addDays(t, 6 - T.weekday(t));
+    S.dayOpen = v > t && v <= sat ? v : t; S.view = 'week'; closeSheet(); render(); window.scrollTo(0, 0);
+    const to = v > sat ? $('.coming') : S.dayOpen !== t ? ($('.wday .ring.on') || document.body).closest('.wday') : null;
+    if (to) to.scrollIntoView({ block: v > sat ? 'start' : 'center' });
+    return;
+  }
+  if (a === 'hwtick') { setHomework(el.closest('.irow').dataset.id, true); buzz(); return; }
   if (a === 'you') return openYou();
   if (a === 'back') { S.view = S.back && S.back !== 'you' ? S.back : 'today'; render(); window.scrollTo(0, 0); return; }
   if (a === 'add') return openSheet('add');
@@ -1511,7 +1544,7 @@ document.addEventListener('click', e => {
   if (a === 'tmenu') { const r = el.closest('.trow'); return openSheet('tmenu', { dk: r.dataset.dk, pos: todos(r.dataset.dk).findIndex(t => t.i === +r.dataset.i) }); }
   if (a === 'tmove' || a === 'tdel') { const t = todos(S.arg.dk)[S.arg.pos]; closeSheet(); if (!t) return; if (a === 'tdel') removeTodo(t); else moveTodo(t, T.addDays(T.todayKey(), v === '1' ? 1 : 0)); return; }
   if (a === 'imenu') return openSheet('imenu', { id: el.closest('.irow').dataset.id });
-  if (a === 'hwdone' || a === 'idel') { const it = schoolItems(null, 200).find(x => x.id === S.arg.id); closeSheet(); if (!it) return; if (a === 'hwdone') setHomework(it.id, true); else removeItem(it); return; }
+  if (a === 'hwdone' || a === 'idel') { const it = findItem(S.arg.id); closeSheet(); if (!it) return; if (a === 'hwdone') setHomework(it.id, true); else removeItem(it); return; }
   if (a === 'when') { S.forTomorrow = v === '1'; fillAdds(); const f = el.closest('form'); if (f.querySelector('input').value) f.querySelector('input').focus(); return; }
   if (a === 'pick') { const p = S.busPlan, w = p && p.ways[+el.dataset.i]; closeSheet(); if (w) { choose(w, p); buzz(); } return; }
   if (a === 'wk') { S.weekOff = Math.max(0, S.weekOff + +v); renderWeek(); window.scrollTo(0, 0); return; }
@@ -1585,7 +1618,7 @@ function demoRows() {
     dashboard: { ['goals:' + t]: [{ text: 'Text Dan about the servo', done: false }, { text: 'Charge laptop for FRC', done: true }, { text: 'Return the library book', done: false, carriedFrom: T.addDays(t, -2) }, { text: 'Ask mom about Friday', done: false }, { text: 'Coding: finish the Arduino timer', done: false, at: '20:30' }, { text: 'Order the new soldering tip', done: false }], ['goals:' + tm]: [{ text: 'Bio worksheet', done: false }] },
     school: { [C.KEY]: { setup: true, legs: { walk1: 3, buffer: 5, bus1: 30 }, home: { lines: ['71', '72', '73', '74'], stop: '32679' }, hz: { mode: 'auto', prefer: 'auto' }, days: {} },
       [TT.KEY]: { cls: '11-3', trip: true, lateMin: 15, lateAll: false }, 'dashboard:school:v1:subjects': [{ id: 'm', name: 'Math' }],
-      'dashboard:school:v1:tests': [{ id: 't1', subjectId: 'm', name: 'Math test', testDate: thu }], 'dashboard:school:v1:assignments': [{ id: 'a1', subjectId: 'm', title: 'Worksheet 4', dueDate: T.addDays(t, 2), status: 'Not started' }] },
+      'dashboard:school:v1:tests': [{ id: 't1', subjectId: 'm', name: 'Math test', testDate: thu }], 'dashboard:school:v1:assignments': [{ id: 'a1', subjectId: 'm', title: 'Worksheet 4', dueDate: T.addDays(t, 2), status: 'Not started' }].concat(T.Q.has('late') ? [{ id: 'a0', subjectId: null, title: 'History essay', dueDate: T.addDays(t, -1), status: 'Not started' }] : []) },
     settings: { name: 'Tom', shareTrip: true, tickRoutine: [
       { id: 'vb', name: 'Volleyball practice', days: [0, 2], start: '20:00', end: '21:30', on: true },
       { id: 'frc', name: 'FRC', days: [2], start: '14:40', end: '17:40', on: true },

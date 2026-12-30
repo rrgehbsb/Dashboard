@@ -22,7 +22,10 @@ struct WeekView: View {
                         .padding(.top, 8)
                     focus(items.filter { $0.dk >= today })
                         .padding(.top, 20)
-                    ForEach(days, id: \.self) { dk in dayRow(dk, items: items.filter { $0.dk == dk }) }
+                    ForEach(days, id: \.self) { dk in
+                        // unfinished homework from past days waits on today
+                        dayRow(dk, items: items.filter { $0.dk == dk && !(dk < today && $0.kind == "hw") }, late: dk == today ? app.lateHomework() : [])
+                    }
                     comingUp(items.filter { $0.dk > saturday })
                         .padding(.top, 28)
                         .padding(.bottom, 24)
@@ -32,6 +35,10 @@ struct WeekView: View {
                 .frame(maxWidth: .infinity)
             }
             .refreshable { await app.wake() }
+        }
+        .onAppear {
+            // from the tests line on Today: open the day it's due
+            if let d = app.weekFocus { open = d > today && d <= saturday ? d : today; app.weekFocus = nil }
         }
     }
 
@@ -108,9 +115,9 @@ struct WeekView: View {
 
     // MARK: days
 
-    private struct Item: Hashable { let t: Int; let name: String; let due: Bool }
+    private struct Item: Hashable { let t: Int; let name: String; let due: Bool; var school: AppModel.SchoolItem? = nil }
 
-    private func dayItems(_ dk: String, _ school: [AppModel.SchoolItem]) -> (blocks: [DayPlan.Block], items: [Item], dues: [Int]) {
+    private func dayItems(_ dk: String, _ school: [AppModel.SchoolItem], late: [AppModel.SchoolItem]) -> (blocks: [DayPlan.Block], items: [Item], dues: [Int]) {
         let p = app.plan(dk)
         let blocks = p.blocks.filter { $0.kind != .wake && $0.kind != .sleep }
         let first = p.times?.start ?? 8 * 60
@@ -123,17 +130,19 @@ struct WeekView: View {
             }
         }
         let dues = school.map { $0.kind == "test" ? first + 45 : first }
-        items += school.map { Item(t: $0.kind == "test" ? first + 45 : first, name: $0.kind == "test" ? $0.title : "\($0.title) due", due: true) }
+        items += school.map { Item(t: $0.kind == "test" ? first + 45 : first, name: $0.kind == "test" ? $0.title : "\($0.title) due", due: true, school: $0) }
+        items += late.map { Item(t: -1, name: "\($0.title) was due \(IL.whenMid($0.dk))", due: true, school: $0) }
         for t in app.todos(dk) where !t.done && t.at == nil { items.append(Item(t: 24 * 60, name: t.text, due: false)) }
         return (blocks, items.sorted { $0.t < $1.t }, dues)
     }
 
-    private func dayRow(_ dk: String, items school: [AppModel.SchoolItem]) -> some View {
+    private func dayRow(_ dk: String, items school: [AppModel.SchoolItem], late: [AppModel.SchoolItem]) -> some View {
         let isToday = dk == IL.today, past = dk < IL.today, isOpen = open == dk
-        let d = dayItems(dk, school)
+        let d = dayItems(dk, school, late: late)
         let holiday = app.school.holiday(dk)?.title
         let now = IL.nowMin
         var parts = school.map { $0.kind == "test" ? $0.title : "\($0.title) due" }
+        parts += late.map { "\($0.title) was due \(IL.whenMid($0.dk))" }
         parts += d.blocks.filter { [.school, .study, .routine, .task].contains($0.kind) }.map { "\($0.name) \(IL.hhmm($0.start))" }
         // each part kept in its own direction, so Hebrew names don't jumble the line
         let summary = parts.isEmpty ? (holiday.map { "No school · \u{2068}\($0)\u{2069}" } ?? "Free day") : parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")
@@ -191,9 +200,27 @@ struct WeekView: View {
                     }
                     ForEach(d.items, id: \.self) { it in
                         HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            Text(it.t >= 24 * 60 ? "" : IL.hhmm(it.t)).font(.mono(13)).foregroundStyle(pal.faint).frame(width: 44, alignment: .leading)
-                            Text(it.name).font(.geist(15, it.due ? .semibold : .medium)).foregroundStyle(it.due ? Palette.accent : pal.ink)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text(it.t >= 24 * 60 || it.t < 0 ? "" : IL.hhmm(it.t)).font(.mono(13)).foregroundStyle(pal.faint).frame(width: 44, alignment: .leading)
+                            if let s = it.school {
+                                Menu { itemActions(s) } label: {
+                                    Text(it.name).font(.geist(15, .semibold)).foregroundStyle(Palette.accent)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if s.kind == "hw" {
+                                    Button { app.setHomework(s.id, done: true) } label: {
+                                        Text("Done").font(.geist(15, .semibold)).foregroundStyle(pal.ink)
+                                            .underline(true, color: Palette.accent)
+                                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(s.title): done")
+                                }
+                            } else {
+                                Text(it.name).font(.geist(15, .medium)).foregroundStyle(pal.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .frame(minHeight: 30, alignment: .leading)
                     }
@@ -269,13 +296,16 @@ struct WeekView: View {
         return out
     }
 
+    @ViewBuilder
+    private func itemActions(_ it: AppModel.SchoolItem) -> some View {
+        if it.kind == "hw" { Button("Done", systemImage: "checkmark") { app.setHomework(it.id, done: true) } }
+        Button(it.fromCalendar ? "Hide" : "Delete", systemImage: "trash", role: .destructive) { app.removeSchoolItem(it) }
+    }
+
     private func itemRow(_ it: AppModel.SchoolItem) -> some View {
         let src = it.fromCalendar ? "school calendar" : "you added it"
         let ready = it.kind == "test" && IL.daysFrom(it.dk) <= 3 ? " · study plan ready" : ""
-        return Menu {
-            if it.kind == "hw" { Button("Done", systemImage: "checkmark") { app.setHomework(it.id, done: true) } }
-            Button(it.fromCalendar ? "Hide" : "Delete", systemImage: "trash", role: .destructive) { app.removeSchoolItem(it) }
-        } label: {
+        return Menu { itemActions(it) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(IL.shortDate(it.dk)).font(.mono(13)).foregroundStyle(pal.faint).frame(width: 74, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {

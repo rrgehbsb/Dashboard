@@ -228,7 +228,7 @@ struct TodayView: View {
 
         case .study:
             let running = now >= b.start
-            return Hero(big: running ? "\(b.name). \(IL.span(b.end - b.start))." : "\(b.name) at \(IL.hhmm(b.start)).",
+            return Hero(big: running ? "\(b.name) till \(IL.hhmm(b.end))." : "\(b.name) at \(IL.hhmm(b.start)).",
                         small: b.note.prefix(1).uppercased() + b.note.dropFirst() + (app.studyFirst ? ". Hobbies after." : "."), button: "Done") { app.markDone(b, dk: dk) }
         case .routine:
             let running = now >= b.start
@@ -260,11 +260,12 @@ struct TodayView: View {
 
     @ViewBuilder
     private func footer(plan: DayPlan, block: DayPlan.Block?) -> some View {
-        let items = app.schoolItems(days: 10).filter { !$0.done }
+        let next = app.schoolItems(days: 10).filter { !$0.done }
+        let items = next.filter { IL.daysFrom($0.dk) <= 1 } + app.lateHomework() + next.filter { IL.daysFrom($0.dk) > 1 }
         let rest = plan.rest(after: block, done: app.doneBlocks)
         VStack(alignment: .leading, spacing: 8) {
             if let first = items.first {
-                Button { NotificationCenter.default.post(name: .tickShowWeek, object: nil) } label: {
+                Button { app.weekFocus = first.dk; NotificationCenter.default.post(name: .tickShowWeek, object: nil) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Tests and homework").font(.geist(13)).foregroundStyle(pal.faint)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -300,8 +301,8 @@ struct TodayView: View {
 
     /// "Math test Thursday · 2 h of study tonight · 1 more"
     private func testsLine(_ first: AppModel.SchoolItem, more: Int, plan: DayPlan) -> String {
-        var s = first.title + (first.kind == "test" ? " " : " · ") + IL.whenMid(first.dk)
-        if first.kind == "test", IL.daysFrom(first.dk) >= 1, let b = plan.blocks.first(where: { $0.kind == .study && $0.id == "study-\(first.id)" }) {
+        var s = first.title + (first.kind == "test" ? " " : first.dk < IL.today ? " · was due " : " · ") + IL.whenMid(first.dk)
+        if first.kind == "test", IL.daysFrom(first.dk) >= 1, let b = plan.blocks.first(where: { $0.kind == .study && $0.id == "study-\(first.id)" }), b.end > IL.nowMin, !app.doneBlocks.contains(plan.dk + "|" + b.id) {
             let m = b.end - b.start
             s += " · " + (m % 60 == 0 ? "\(m / 60) h" : m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min") + " of study " + (b.start >= 18 * 60 ? "tonight" : "today")
         }

@@ -58,35 +58,50 @@ struct DayPlan {
         let quarter = { (m: Int) in Int((Double(m) / 15).rounded(.up)) * 15 }
         let home = homeAt ?? 16 * 60
         var at = quarter(home + 30)
-        let busy = rt.filter { $0.end > at }.map { ($0.start, $0.end) }
+        // sleep: 8 hours before tomorrow's wake-up
+        let tm = app.morning(IL.add(dk, 1))
+        let bed = tm.map { min(23 * 60 + 30, max(21 * 60, $0.pick.leave - 45 - 8 * 60 + 1440)) } ?? 23 * 60
+        var busy = rt.filter { $0.end > at }.map { ($0.start, $0.end) }
         if !app.studyFirst, let last = busy.map(\.1).max() { at = quarter(last + 15) }
         for t in tests.prefix(3) {
             let d = IL.daysFrom(t.dk, to: dk)
             let len = app.studyMinutes(daysBefore: d)
             guard len > 0 else { continue }
-            var guardN = 0
-            while let b = busy.first(where: { at < $0.1 && at + len > $0.0 }), guardN < 8 { at = quarter(b.1 + 15); guardN += 1 }
+            guard let (from, to) = studySlot(from: at, bed: bed, busy: busy, len: len) else { continue }
             let subject = t.title.replacingOccurrences(of: " test", with: "").replacingOccurrences(of: " quiz", with: "")
-            p.blocks.append(Block(id: "study-\(t.id)", kind: .study, start: at, end: at + len, name: "Study \(subject)",
-                                  note: "\(IL.span(len)) · test \(IL.whenMid(t.dk))"))
-            at += len + 15
+            p.blocks.append(Block(id: "study-\(t.id)", kind: .study, start: from, end: to, name: "Study \(subject)",
+                                  note: "\(IL.span(to - from)) · test \(IL.whenMid(t.dk))"))
+            busy.append((from, to))
         }
         // to-dos with a time
         for t in app.todos(dk) where t.at != nil && !t.done {
             p.blocks.append(Block(id: "task-\(t.index)", kind: .task, start: t.at!, end: t.at! + 45, name: t.text, note: ""))
         }
-        // sleep: 8 hours before tomorrow's wake-up
-        let tomorrow = IL.add(dk, 1)
-        if let tm = app.morning(tomorrow) {
-            let wake = tm.pick.leave - 45
-            let sleep = min(23 * 60 + 30, max(21 * 60, wake - 8 * 60 + 1440))
+        if let tm {
             let busNote = tm.pick.bus.map { "tomorrow’s bus \(IL.hhmm($0.at))" } ?? "tomorrow’s train \(IL.hhmm(tm.pick.train.dep))"
-            p.blocks.append(Block(id: "sleep", kind: .sleep, start: sleep, end: sleep + 15, name: "Sleep", note: "8 h before \(busNote)"))
+            p.blocks.append(Block(id: "sleep", kind: .sleep, start: bed, end: bed + 15, name: "Sleep", note: "8 h before \(busNote)"))
         } else {
-            p.blocks.append(Block(id: "sleep", kind: .sleep, start: 23 * 60, end: 23 * 60 + 15, name: "Sleep", note: "nothing early tomorrow"))
+            p.blocks.append(Block(id: "sleep", kind: .sleep, start: bed, end: bed + 15, name: "Sleep", note: "nothing early tomorrow"))
         }
         p.blocks.sort { ($0.start, $0.end) < ($1.start, $1.end) }
         return p
+    }
+
+    /// Where a study session fits between `from` and bedtime, around what's busy: the first gap
+    /// that holds all of it, else the longest gap (shorter session), else nothing. Never past bedtime.
+    static func studySlot(from: Int, bed: Int, busy: [(Int, Int)], len: Int) -> (Int, Int)? {
+        var gaps: [(Int, Int)] = [], at = from
+        for b in busy.sorted(by: { $0.0 < $1.0 }) where b.1 > at {
+            if b.0 > at { gaps.append((at, min(b.0, bed))) }
+            at = max(at, Int((Double(b.1 + 15) / 15).rounded(.up)) * 15)
+        }
+        gaps.append((at, bed))
+        func size(_ g: (Int, Int)) -> Int { g.1 > g.0 ? (g.1 - g.0) / 15 * 15 : 0 }
+        var best = gaps[0]
+        for g in gaps.dropFirst() where size(g) > size(best) { best = g }
+        let g = gaps.first { size($0) >= len } ?? best
+        let n = min(len, size(g))
+        return n >= 30 ? (g.0, g.0 + n) : nil
     }
 
     /// The block that's on now or next (skipping ones you marked done).

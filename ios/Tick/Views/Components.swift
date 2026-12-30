@@ -80,6 +80,7 @@ struct BigLinkButton: View {
             Text(title + " →")
                 .font(.syne(24))
                 .foregroundStyle(pal.ink)
+                .lineLimit(1).minimumScaleFactor(0.7) // the arrow never drops to its own line
                 .padding(.bottom, 7)
                 .overlay(alignment: .bottom) { Rectangle().fill(Palette.accent).frame(height: 4) }
                 .frame(minHeight: 48)

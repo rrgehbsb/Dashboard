@@ -28,6 +28,7 @@ final class AppModel {
     /// The You page (behind the round letter) and the Add anything sheet (the round +).
     var youOpen = false
     var addOpen = false
+    var weekFocus: String? // the day the Week tab should open on (from the tests line on Today)
     /// The to-do you just ticked stays on Today, crossed out ("dk#index").
     var lastDone: String? = nil
     var lastDoneAt = Date.distantPast
@@ -303,6 +304,7 @@ final class AppModel {
         let dk: String
         let fromCalendar: Bool
         let done: Bool
+        var twins: [String] = [] // the same test listed again for another group
     }
 
     private func sch(_ k: String) -> [JSON] { schoolRow?.get("dashboard:school:v1:" + k)?.array ?? [] }
@@ -317,10 +319,10 @@ final class AppModel {
         _ = schoolRow?.rev
         let to = IL.add(from, days)
         var out: [SchoolItem] = []
-        var ownTestDays = Set<String>(), linked = Set<String>()
+        var ownTests: [String: [String]] = [:], linked = Set<String>()
         for t in sch("tests") where !(t["deleted"]?.truthy ?? false) {
             guard let d = t["testDate"]?.string else { continue }
-            ownTestDays.insert(d)
+            ownTests[d, default: []].append(subjectName(t["subjectId"]?.string) + " " + (t["name"]?.string ?? ""))
             if let u = t["calUid"]?.string { linked.insert(u) }
             if d >= from && d <= to {
                 let name = t["name"]?.string ?? "Test"
@@ -336,10 +338,28 @@ final class AppModel {
         }
         let hidden = Set(schoolSettings.hidden)
         let ss = schoolSettings
-        for t in school.tests where t.date >= from && t.date <= to && !hidden.contains(t.uid) && !linked.contains(t.uid) && !ownTestDays.contains(t.date) && school.isMine(t, ss) {
-            out.append(SchoolItem(id: t.uid, kind: "test", title: Subjects.testTitle(t, subject: school.testSubject(t)), dk: t.date, fromCalendar: true, done: false))
+        for t in school.tests where t.date >= from && t.date <= to && !hidden.contains(t.uid) && !linked.contains(t.uid) && school.isMine(t, ss) {
+            let su = school.testSubject(t), title = Subjects.testTitle(t, subject: su)
+            if (ownTests[t.date] ?? []).contains(where: { Self.sameTest($0, [title, su, t.title]) }) { continue }
+            // the school lists one test once per group: show it once
+            if let i = out.firstIndex(where: { $0.fromCalendar && $0.dk == t.date && $0.title == title }) { out[i].twins.append(t.uid); continue }
+            out.append(SchoolItem(id: t.uid, kind: "test", title: title, dk: t.date, fromCalendar: true, done: false))
         }
         return out.sorted { ($0.dk, $0.kind == "test" ? 0 : 1) < ($1.dk, $1.kind == "test" ? 0 : 1) }
+    }
+
+    /// Your own "bio test" stands in for the calendar's "Biology test", but never hides a different one that day.
+    private static func sameTest(_ mine: String, _ names: [String]) -> Bool {
+        func bare(_ s: String) -> [String] {
+            s.lowercased().components(separatedBy: CharacterSet(charactersIn: " \t\n,.:·-–")).filter { !$0.isEmpty && !SmartAdd.testWords.contains($0) }
+        }
+        let a = bare(mine)
+        return a.isEmpty || names.contains { n in bare(n).contains { x in a.contains { $0.count > 1 && (x.hasPrefix($0) || $0.hasPrefix(x)) } } }
+    }
+
+    /// Homework from the last week that isn't done yet: it stays with today until it is.
+    func lateHomework() -> [SchoolItem] {
+        schoolItems(from: IL.add(IL.today, -7), days: 6).filter { $0.kind == "hw" && !$0.done }
     }
 
     private func subjectId(for name: String?) -> String? {
@@ -390,11 +410,12 @@ final class AppModel {
     func removeSchoolItem(_ item: SchoolItem) {
         if item.fromCalendar {
             var s = schoolSettings
-            s.hidden.append(item.id)
+            let ids = [item.id] + item.twins
+            s.hidden += ids
             setSchoolSettings(s)
             offerUndo("Hidden") { [weak self] in
                 guard let self else { return }
-                var s = self.schoolSettings; s.hidden.removeAll { $0 == item.id }; self.setSchoolSettings(s)
+                var s = self.schoolSettings; s.hidden.removeAll { ids.contains($0) }; self.setSchoolSettings(s)
             }
             return
         }
@@ -531,7 +552,8 @@ final class AppModel {
             School.Settings.key: .obj(["cls": "11-3", "trip": true, "lateMin": 15, "lateAll": false]),
             "dashboard:school:v1:subjects": .arr([.obj(["id": "m", "name": "Math"])]),
             "dashboard:school:v1:tests": .arr([.obj(["id": "t1", "subjectId": "m", "name": "Math test", "testDate": .str(wd.first { IL.weekday($0) == 4 && $0 > t } ?? IL.add(t, 3))])]),
-            "dashboard:school:v1:assignments": .arr([.obj(["id": "a1", "subjectId": "m", "title": "Worksheet 4", "dueDate": .str(IL.add(t, 2)), "status": "Not started"])])
+            "dashboard:school:v1:assignments": .arr([.obj(["id": "a1", "subjectId": "m", "title": "Worksheet 4", "dueDate": .str(IL.add(t, 2)), "status": "Not started"])]
+                + (UserDefaults.standard.bool(forKey: "late") ? [.obj(["id": "a0", "title": "History essay", "dueDate": .str(IL.add(t, -1)), "status": "Not started"])] : []))
         ])
         settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom", "shareTrip": true,
             Routine.key: .arr([

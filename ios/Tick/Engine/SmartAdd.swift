@@ -36,6 +36,10 @@ enum SmartAdd {
     static let testWords: Set<String> = ["test", "exam", "quiz", "מבחן", "בוחן", "מבדק"]
     static let hwWords: Set<String> = ["hw", "homework", "ש\"ב", "שיעורי", "worksheet"]
 
+    /// "1.5 l milk", "3.5 km", "ex 2.4": a number, not a date or a time.
+    static let units: Set<String> = ["l", "liter", "liters", "litre", "litres", "ml", "kg", "kilo", "kilos", "g", "gr", "gram", "grams", "km", "m", "cm", "h", "hr", "hrs", "hour", "hours", "min", "mins", "minutes", "cup", "cups", "%", "ליטר", "קילו", "ק\"ג", "ק\"מ", "שעות", "שעה"]
+    static let numberWords: Set<String> = ["ch", "chapter", "ex", "exercise", "exercises", "page", "pages", "p", "section", "unit", "question", "questions", "q", "תרגיל", "תרגילים", "פרק", "עמוד", "שאלה", "סעיף"]
+
     static func parse(_ raw: String, defaultDk: String, today: String = IL.today) -> Parsed? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -67,9 +71,10 @@ enum SmartAdd {
             let w = low[i]
             let next = i + 1 < low.count ? low[i + 1] : ""
             let next2 = i + 2 < low.count ? low[i + 2] : ""
+            if w.wholeMatch(of: /\d{1,2}\.\d{1,2}/) != nil, units.contains(next) || (i > 0 && numberWords.contains(low[i - 1])) { i += 1; continue }
             if dk == nil {
                 if ["today", "tonight", "היום", "הערב"].contains(w) { dk = today; mark(i...i) }
-                else if ["tomorrow", "tmrw", "tmr", "tom", "מחר"].contains(w) { dk = IL.add(today, 1); mark(i...i) }
+                else if ["tomorrow", "tmrw", "tmr", "מחר"].contains(w) { dk = IL.add(today, 1); mark(i...i) }
                 else if w == "next", next == "week" { dk = IL.add(today, 7); mark(i...(i + 1)) }
                 else if w == "next", let d = days[next] {
                     var off = (d - IL.weekday(today) + 7) % 7; if off == 0 { off = 7 }

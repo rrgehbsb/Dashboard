@@ -161,7 +161,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* ---------- bottom bar: four places and the round + ---------- */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 2px; background: var(--bg); border-top: 1px solid var(--line); padding: 0 12px env(safe-area-inset-bottom) 8px; }
-.tabs button[data-v] { flex: 1; max-width: 150px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--faint); text-align: center; line-height: 1.1; }
+.tabs button[data-v] { flex: 1 1 auto; white-space: nowrap; max-width: 150px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--faint); text-align: center; line-height: 1.1; }
 .tabs button i { width: 5px; height: 5px; border-radius: 50%; }
 .tabs button[aria-current="page"] { color: var(--ink); font-weight: 600; }
 .tabs button[aria-current="page"] i { background: var(--acc); }
@@ -243,6 +243,8 @@ body[data-view="you"] .tabs { display: none; }
 .wit { display: flex; gap: 14px; padding: 5px 0; font-size: 16px; }
 .wit > span:first-child { font: 500 14px/1.6 var(--mono); color: var(--faint); width: 46px; flex: none; }
 .wit .due { color: var(--acc); font-weight: 600; }
+.wopen .wit.irow { align-items: center; padding: 0; min-height: 44px; border: 0; }
+.wit.irow .due { flex: 1; min-width: 0; min-height: 44px; text-align: left; }
 .chead2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .chead2 h2 { font: 800 28px/1 var(--big); letter-spacing: -0.03em; margin: 0; }
 .cgrp { margin-top: 20px; }
