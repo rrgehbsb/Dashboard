@@ -253,10 +253,8 @@ struct DayRuler: View {
             let near = min(1, max(0, (px - Look.side - 6) / 26))
             var c = ctx
             c.opacity = near * (Double(b.start) < now ? 0.4 : 0.92)
-            // above whatever stands under the words, not just above its own marks
             let w = t.measure(in: CGSize(width: 400, height: 30)).width
-            let tall = stride(from: b.start / 5 * 5, through: b.start + Int(w / per), by: 5).map { shape.level($0).height }.max() ?? 0
-            c.draw(t, at: CGPoint(x: px - 1, y: 84 - max(tall, shape.height(b)) - 16), anchor: .leading)
+            c.draw(t, at: CGPoint(x: px + 1, y: 50), anchor: .leading)
             if near > 0.2 { free = px + w + 14 }
         }
     }

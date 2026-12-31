@@ -120,7 +120,7 @@ struct Mark {
     var width: CGFloat = 2
 }
 
-/// Draws the marks around the hand. `label` puts a number under some marks, `overlay`
+/// One solid bar you drag under a white knob; what's on it is drawn as blocks. `label` puts a number under some marks, `overlay`
 /// lets each app write on the ruler (lesson names, bus lines).
 struct RulerFace: View {
     var value: Double
@@ -131,6 +131,7 @@ struct RulerFace: View {
     var height: CGFloat = 96
     var base: CGFloat = 44                   // marks stand on this line (from the top)
     var hand: Bool = true
+    var bars = false                         // a little chart: one bar for every mark
     var handHeight: CGFloat = 58
     var handColor: Color = Palette.now
     var mark: (Double) -> Mark
@@ -143,21 +144,42 @@ struct RulerFace: View {
             let x = { (u: Double) -> CGFloat in handX + CGFloat(u - value) * perUnit }
             let first = max(range.lowerBound, ((value - Double((handX + 20) / perUnit)) / step).rounded(.down) * step)
             let last = min(range.upperBound, value + Double((size.width - handX + 20) / perUnit))
+            let mid = base - 9, thick: CGFloat = 14
+            if !bars {
+                let l = max(-20, x(range.lowerBound) - 7), r = min(size.width + 20, x(range.upperBound) + 7)
+                if r > l { ctx.fill(Path(roundedRect: CGRect(x: l, y: mid - thick / 2, width: r - l, height: thick), cornerRadius: thick / 2), with: .color(pal.ink.opacity(0.13))) }
+            }
+            // neighbours that look the same are one thing (a lesson, a trip): one solid block
+            var run: (from: Double, to: Double, m: Mark)? = nil
+            func end() {
+                guard let r = run else { return }
+                run = nil
+                if r.to > r.from {
+                    let o = (r.m.height >= 40 ? 1 : r.m.height <= 20 ? 0.32 : 0.6) * r.m.opacity
+                    ctx.fill(Path(roundedRect: CGRect(x: x(r.from), y: mid - thick / 2, width: max(3, x(r.to + step) - x(r.from) - 2), height: thick), cornerRadius: 5), with: .color(pal.ink.opacity(o)))
+                } else {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x(r.from) - 2.5, y: mid - 2.5, width: 5, height: 5)), with: .color(pal.ink.opacity(r.m.opacity)))
+                }
+            }
             var u = (first / step).rounded(.up) * step
             while u <= last + 0.0001 {
                 let m = mark(u), px = x(u)
-                let d = max(2.2, min(CGFloat(step) * perUnit - 2, 8, m.height / 6.5))
-                ctx.fill(Path(ellipseIn: CGRect(x: px - d / 2, y: base - 9 - d / 2, width: d, height: d)), with: .color(pal.ink.opacity(m.opacity)))
+                if bars {
+                    let w = max(3, CGFloat(step) * perUnit - 4)
+                    ctx.fill(Path(roundedRect: CGRect(x: px - w / 2, y: base - m.height, width: w, height: m.height), cornerRadius: min(4, w / 2)), with: .color(pal.ink.opacity(m.opacity)))
+                } else if let r = run, r.m.height == m.height, r.m.opacity == m.opacity { run!.to = u }
+                else { end(); if m.height >= 18 { run = (u, u, m) } }
                 if let t = label(u) {
                     ctx.draw(Text(t).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.faint), at: CGPoint(x: px, y: base + 18), anchor: .center)
                 }
                 u += step
             }
+            end()
             extra?(&ctx, size, x)
             if hand {
-                var glow = ctx
-                glow.addFilter(.shadow(color: pal.ink.opacity(0.7), radius: 9))
-                glow.fill(Path(ellipseIn: CGRect(x: handX - 7.5, y: base - 16.5, width: 15, height: 15)), with: .color(pal.ink))
+                let k = CGRect(x: handX - 14, y: mid - 14, width: 28, height: 28)
+                ctx.fill(Path(ellipseIn: k), with: .color(pal.bg))
+                ctx.fill(Path(ellipseIn: k.insetBy(dx: 4, dy: 4)), with: .color(pal.ink))
             }
         }
         .frame(height: height)
