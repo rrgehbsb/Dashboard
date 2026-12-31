@@ -26,7 +26,7 @@ struct TapeSetup: View {
                                 if waiting { ProgressView().tint(pal.dim).frame(minHeight: 56) } else { Button("I’m not at this school") { go(.mic) }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56) }
                             case .groups: GroupTicks(app: app)
                             case .mic:
-                                Demo().frame(height: 150).padding(.horizontal, -Look.side).padding(.top, 6)
+                                Demo().frame(height: 96).padding(.horizontal, -Look.side).padding(.top, 34).padding(.bottom, 14)
                                 Button("Use the microphone") { allow() }.buttonStyle(MainButton()).padding(.top, 26)
                                 Button("Not now", action: done).face(.body).foregroundStyle(pal.dim).frame(maxWidth: .infinity, minHeight: 56)
                             }
@@ -80,28 +80,16 @@ struct TapeSetup: View {
         }
     }
 
-    /// The marks move the way they do when someone talks.
+    /// Moves the way it does when someone talks.
     private struct Demo: View {
-        @Environment(\.pal) private var pal
         var body: some View {
             TimelineView(.animation) { t in
-                let s = t.date.timeIntervalSinceReferenceDate
-                Canvas { ctx, size in
-                    let hx = size.width * 0.66, base = size.height - 30
-                    var i = Int(s * 4)
-                    while true {
-                        let x = hx - CGFloat(s * 4 - Double(i)) * 6
-                        if x < -4 { break }
-                        let d = Double(i), v = abs(sin(d * 0.31) * sin(d * 0.113 + 1)) * 0.8 + abs(sin(d * 1.7)) * 0.2, h = max(5, CGFloat(sin(d * 0.045) > -0.72 ? v : 0.05) * 78)
-                        ctx.fill(Path(roundedRect: CGRect(x: x - 1.5, y: base - h, width: 3, height: h), cornerRadius: 1.5), with: .color(pal.ink.opacity(0.4 + 0.55 * Double(x / hx))))
-                        i -= 1
-                    }
-                    var x = hx + 6 - CGFloat((s * 24).truncatingRemainder(dividingBy: 6))
-                    while x < size.width { ctx.fill(Path(roundedRect: CGRect(x: x - 1.5, y: base - 5, width: 3, height: 5), cornerRadius: 1.5), with: .color(pal.ink.opacity(0.24))); x += 6 }
-                    ctx.fill(Path(roundedRect: CGRect(x: hx - 1.5, y: base - 84, width: 3, height: 92), cornerRadius: 1.5), with: .color(Palette.now))
-                }
+                let s = t.date.timeIntervalSinceReferenceDate * 4, n = Int(s)
+                Voice(bars: (n - 59...n).map { i in
+                    let d = Double(i), v = abs(sin(d * 0.31) * sin(d * 0.113 + 1)) * 0.8 + abs(sin(d * 1.7)) * 0.2
+                    return CGFloat(sin(d * 0.045) > -0.72 ? v : 0.05)
+                }, shift: CGFloat(s - Double(n)))
             }
-            .accessibilityHidden(true)
         }
     }
 }

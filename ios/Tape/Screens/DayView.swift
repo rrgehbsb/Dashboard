@@ -198,7 +198,7 @@ private struct EmptyDay: View {
         VStack(alignment: .leading, spacing: 0) {
             TopLine(text: IL.longDate(IL.today))
             VStack(alignment: .leading, spacing: 0) {
-                Text(next.map { "\($0.0 == IL.today ? "" : IL.when($0.0) + ", ")\(Subjects.name($0.1.subject)) at" } ?? "Nothing on tape").face(.title).padding(.top, 22).fixedSize(horizontal: false, vertical: true)
+                Text(next.map { "\($0.0 == IL.today ? "" : IL.when($0.0) + ", ")\(Subjects.name($0.1.subject)) at" } ?? "Nothing on tape").face(.lead, .medium).foregroundStyle(pal.dim).padding(.top, 22).fixedSize(horizontal: false, vertical: true)
                 if let n = next { Text(IL.hhmm(n.1.start)).face(.number(128)).padding(.top, -12).padding(.leading, -6) }
                 Text("Tap the microphone when your first lesson starts. Tape follows your timetable by itself, leaves out the breaks, and stops after the last lesson.")
                     .face(.body).foregroundStyle(pal.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, next == nil ? 10 : -4)

@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// One look for Tick, Tape and Tank: black, one white in three strengths, and orange only
-/// for "now". The same orange as the second hand of the iPhone's own clock.
+/// One look for Tick, Tape and Tank: black, and one white in three strengths. No colours.
 /// The phone's own font, so the apps feel like part of the phone (and Hebrew looks right).
 struct Palette: Equatable {
     let bg: Color
     let ink: Color
     var dim: Color { ink.opacity(0.62) }    // second line
     var faint: Color { ink.opacity(0.46) }  // labels
-    var hair: Color { ink.opacity(0.2) }    // small ruler marks, never text
-    static let now = Color.orange
+    var hair: Color { ink.opacity(0.2) }    // placeholders and tracks, never text you need
     static let dark = Palette(bg: .black, ink: .white)
     static let light = Palette(bg: .white, ink: Color(white: 0.04))
 }

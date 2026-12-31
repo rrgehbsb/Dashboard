@@ -47,11 +47,18 @@ final class Transit {
 
     // MARK: loading (cached on the phone, refreshed twice a day)
 
-    func load() async {
-        let names = ["rail", "bus", "delays"]
+    /// What's saved on the phone, before any internet: the first thing you see must already be right.
+    func warm() {
+        guard !loaded else { return }
         var blobs: [String: Data] = [:]
         for n in names { if let d = Self.cached(n) { blobs[n] = d } }
         if blobs["rail"] != nil && blobs["bus"] != nil { apply(blobs) }
+    }
+    private let names = ["rail", "bus", "delays"]
+
+    func load() async {
+        warm()
+        var blobs: [String: Data] = [:]
         let stale = names.contains { Self.age($0) > 12 * 3600 }
         if !loaded || stale {
             await withTaskGroup(of: (String, Data?).self) { g in
@@ -69,7 +76,7 @@ final class Transit {
                     Self.store(n, d!)
                 }
             }
-            apply(blobs)
+            if !blobs.isEmpty { apply(blobs) }
         }
     }
 

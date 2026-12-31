@@ -90,7 +90,10 @@ struct Skyline: View {
                 let o: Double = switch b.kind { case .school: 1; case .tripTo, .tripHome: 0.3; default: 0.58 }
                 let cut = min(b.end, max(b.start, now ?? 0))
                 for (from, to, k) in [(b.start, cut, 0.4), (cut, b.end, 1.0)] where x(to) - x(from) > 0.5 {
-                    ctx.fill(Path(roundedRect: CGRect(x: x(from), y: 0, width: max(3, x(to) - x(from) - 2), height: size.height), cornerRadius: r), with: .color(pal.ink.opacity(o * k)))
+                    let p = Path(roundedRect: CGRect(x: x(from), y: 0, width: max(3, x(to) - x(from) - 2), height: size.height), cornerRadius: r)
+                    // two things at once: the later one covers the other
+                    ctx.blendMode = .clear; ctx.fill(p, with: .color(.black))
+                    ctx.blendMode = .normal; ctx.fill(p, with: .color(pal.ink.opacity(o * k)))
                 }
             }
         }
@@ -132,10 +135,9 @@ struct DaySheet: View {
         .sheet(item: $trip) { TripSheet(plan: $0).sheetLook(pal, app) }
     }
 
-    /// "Bus 74, train 07:19, there 07:53"
+    /// "Train 07:19, there 07:53"
     private func way(_ t: TripPlan) -> String {
-        let bus = (t.dir == "to" ? t.pick.bus : t.pick.hzBus).map { "Bus \($0.line), train" } ?? "Train"
-        return "\(bus) \(IL.hhmm(t.pick.train.dep)), \(t.dir == "to" ? "there" : "home") \(IL.hhmm(t.pick.arrive))"
+        "Train \(IL.hhmm(t.pick.train.dep)), \(t.dir == "to" ? "there" : "home") \(IL.hhmm(t.pick.arrive))"
     }
 
     @ViewBuilder private func school(_ plan: DayPlan) -> some View {

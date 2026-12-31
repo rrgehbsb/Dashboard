@@ -13,13 +13,10 @@ struct SetupFlow: View {
             pal.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // four marks, the hand on the question you're at
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(1..<5) { i in
-                            Capsule().fill(i == step.rawValue ? Palette.now : pal.ink.opacity(i < step.rawValue ? 0.9 : 0.25)).frame(width: 3, height: i == step.rawValue ? 28 : 16)
-                        }
+                    HStack(spacing: 6) {
+                        ForEach(1..<5) { i in Capsule().fill(pal.ink.opacity(i <= step.rawValue ? 1 : 0.16)).frame(height: 5) }
                     }
-                    .frame(height: 28, alignment: .bottom).accessibilityLabel("Question \(step.rawValue) of 4")
+                    .frame(width: 150, height: 28).accessibilityLabel("Question \(step.rawValue) of 4")
                     Text(title).face(.title).padding(.top, 26).fixedSize(horizontal: false, vertical: true)
                     Text(note).face(.body).foregroundStyle(pal.dim).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
                     Group {

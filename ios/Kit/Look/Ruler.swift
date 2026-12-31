@@ -133,7 +133,6 @@ struct RulerFace: View {
     var hand: Bool = true
     var bars = false                         // a little chart: one bar for every mark
     var handHeight: CGFloat = 58
-    var handColor: Color = Palette.now
     var mark: (Double) -> Mark
     var label: (Double) -> String? = { _ in nil }
     var extra: ((inout GraphicsContext, CGSize, (Double) -> CGFloat) -> Void)? = nil

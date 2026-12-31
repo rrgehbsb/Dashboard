@@ -98,15 +98,16 @@ struct Product: Identifiable {
     func amount(_ g: Double) -> [String: Double] { n.compactMapValues { $0.double.map { $0 * g / 100 } } }
 }
 
-/// How much of it: the ruler is grams.
+/// How much of it, in grams.
 private struct AmountSheet: View {
     let product: Product
     let done: () -> Void
     @Environment(TankModel.self) private var app
     @Environment(\.pal) private var pal
-    @State private var motor = RulerMotor(100, in: 5...1500, step: 5, bigStep: 50, snap: 5)
+    @State private var g: Double
+    init(product: Product, done: @escaping () -> Void) { self.product = product; self.done = done; _g = State(initialValue: product.serving ?? 100) }
     var body: some View {
-        let g = max(5, (motor.value / 5).rounded() * 5), a = product.amount(g)
+        let a = product.amount(g)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(product.name).face(.title).lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -114,12 +115,10 @@ private struct AmountSheet: View {
                 Text("\(Int((a["kcal"] ?? 0).rounded()).formatted()) kcal and \(Int((a["protein_g"] ?? 0).rounded())) g of protein.").face(.body).foregroundStyle(pal.dim).contentTransition(.numericText())
             }
             .padding(.horizontal, Look.side)
-            GeometryReader { r in
-                RulerFace(value: motor.value, perUnit: 2.6, step: 5, range: 5...1500, handX: r.size.width / 2, height: 96, base: 56, handHeight: 48,
-                          mark: { u in Int(u) % 50 == 0 ? Mark(height: 28, opacity: 0.8) : Mark(height: 13, opacity: 0.36) }, label: { u in Int(u) % 50 == 0 ? "\(Int(u))" : nil })
-                    .rulerDrag(motor, perUnit: 2.6)
+            TwoSteps(less: "minus", more: "plus", middle: product.serving.map { "One is \(Gym.num($0)) g" } ?? "") { d in
+                withAnimation(Look.quick) { g = min(1500, max(5, ((g + Double(d) * 10) / 5).rounded() * 5)) }
             }
-            .frame(height: 96).padding(.top, 12)
+            .padding(.top, 8)
             Button("Add") {
                 var n = a.mapValues { JSON.num(($0 * 10).rounded() / 10) }; n["kcal"] = nil; n["protein_g"] = nil
                 app.eat("\(product.name), \(Gym.num(g)) g", kcal: a["kcal"] ?? 0, protein: a["protein_g"], extra: n, src: "barcode", on: app.eatDay ?? IL.today)
@@ -130,7 +129,6 @@ private struct AmountSheet: View {
         }
         .padding(.top, 40)
         .presentationDetents([.height(440)])
-        .onAppear { motor.place(product.serving ?? 100) }
     }
 }
 

@@ -36,67 +36,6 @@ struct TapeMarks {
     static func loud(_ l: Lesson?) -> [CGFloat] { l?.marks(max(1, Int((l?.seconds ?? 0) / every))) ?? [] }
 }
 
-/// The tape under a fixed orange hand. `open` folds the whole lesson in and out of its short
-/// version: the parts that don't matter close up like an accordion.
-struct TapeFace: View, Animatable {
-    var value: Double
-    var marks: TapeMarks
-    var open: CGFloat = 0
-    var length: Double
-    var tall: CGFloat = 62
-    var base: CGFloat = 92
-    static let per: CGFloat = 3 // points for one second
-    var animatableData: CGFloat { get { open } set { open = newValue } }
-    /// While folding: where the hand is in the short version and in the whole lesson.
-    var hand: (a: Double, b: Double)? = nil
-    @Environment(\.pal) private var pal
-
-    var body: some View {
-        let p = Double(open), folding = p > 0.001 && p < 0.999
-        let at = folding ? hand.map { $0.a + ($0.b - $0.a) * p } ?? value : value
-        Canvas(rendersAsynchronously: false) { ctx, size in
-            let hx = Look.side
-            func x(_ u: Double) -> CGFloat { hx + CGFloat(u - at) * Self.per }
-            for m in marks.list {
-                if !m.kept, open < 0.01 { continue }
-                let px = x(m.a + (m.b - m.a) * p)
-                guard px > -4, px < size.width + 4 else { continue }
-                let h = max(4, m.h * tall * (m.kept ? 1 : 0.55 + 0.45 * open))
-                let past = px < hx - 1.5
-                let o = (m.kept ? 0.95 : 0.3 * open) * (past ? 0.36 : 1)
-                ctx.fill(Path(roundedRect: CGRect(x: px - 1.25, y: base - h, width: 2.5, height: h), cornerRadius: 1.25), with: .color(pal.ink.opacity(o)))
-            }
-            // the minutes under it
-            let every = 60.0
-            var u = max(0, ((at - 20) / every).rounded(.down) * every)
-            while !folding, u <= min(length + 1, at + Double(size.width / Self.per)) {
-                let px = x(u)
-                if u > 0 { ctx.draw(Text("\(Int(u / 60)) min").font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.faint), at: CGPoint(x: px, y: base + 18), anchor: .center) }
-                u += every
-            }
-            // "on the test": a dot over that second
-            for f in marks.flags {
-                let px = x(f.a + (f.b - f.a) * p)
-                guard px > -8, px < size.width + 8 else { continue }
-                ctx.fill(Path(ellipseIn: CGRect(x: px - 3, y: base - tall - 12, width: 6, height: 6)), with: .color(pal.ink.opacity(px < hx - 1.5 ? 0.4 : 1)))
-            }
-            // the name of each lesson over its first mark; it fades as it reaches the hand
-            for n in marks.names {
-                let px = x(n.at)
-                guard px > -200, px < size.width + 60 else { continue }
-                let near = min(1, max(0, (px - hx - 6) / 26))
-                guard near > 0 else { continue }
-                var c = ctx
-                c.opacity = near * 0.95
-                c.draw(Text(n.text).font(.system(size: 15, weight: .medium)).foregroundStyle(pal.ink), at: CGPoint(x: px - 1, y: base - tall - 14), anchor: .leading)
-            }
-            ctx.fill(Path(roundedRect: CGRect(x: hx - 1.5, y: base - tall - 6, width: 3, height: tall + 14), cornerRadius: 1.5), with: .color(Palette.now))
-        }
-        .frame(height: base + 30)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Keeps the ruler on what's playing, and the player where you let go of the ruler.
 struct TapeRuler: View {
     let reel: Reel

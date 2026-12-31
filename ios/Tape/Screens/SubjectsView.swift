@@ -50,10 +50,10 @@ struct SubjectsView: View {
             let n = IL.daysFrom(dk), r = app.reel(subject: s)
             NavigationLink(value: SubjectPage(name: s)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(n == 0 ? "\(Subjects.name(s)) test" : "\(Subjects.name(s)) test in").face(.title).frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
+                    Text(n == 0 ? "\(Subjects.name(s)) test" : "\(Subjects.name(s)) test in").face(.lead, .medium).foregroundStyle(pal.dim).frame(minHeight: 30, alignment: .bottomLeading).padding(.top, 22)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(n == 0 ? "today" : "\(n)").face(.number(big))
-                        if n > 0 { Text(n == 1 ? "day" : "days").face(.title).foregroundStyle(pal.dim) }
+                        if n > 0 { Text(n == 1 ? "day" : "days").face(.lead).foregroundStyle(pal.faint) }
                     }
                     .padding(.top, -big * 0.1).padding(.leading, -big * 0.045)
                     Text(r.length > 60 ? "What was said since the last one, in \(Self.long(r.length))." : "Nothing on tape for it yet.").face(.body).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true).padding(.top, -4)
@@ -69,15 +69,9 @@ struct SubjectsView: View {
     }
     private func row(_ s: String, _ test: String?) -> some View {
         let l = app.tapes.of(s)
-        return HStack(alignment: .firstTextBaseline, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(Subjects.name(s)).face(.lead).foregroundStyle(pal.ink)
-                Text(test.map { "Test \(IL.daysFrom($0) > 6 ? "on " : "")\(IL.whenMid($0))" } ?? l.first.map { "\u{2068}\($0.title.isEmpty ? IL.when($0.dk) : $0.title)\u{2069}" } ?? "").face(.small).foregroundStyle(pal.faint)
-            }
-            Spacer(minLength: 0)
-            Text(l.isEmpty ? "" : l.count == 1 ? "1 lesson" : "\(l.count) lessons").face(.small).monospacedDigit().foregroundStyle(pal.faint)
-        }
-        .frame(minHeight: 64)
+        return IconRow(icon: Subjects.icon(s), name: Subjects.name(s),
+                       note: test.map { "Test \(IL.daysFrom($0) > 6 ? "on " : "")\(IL.whenMid($0))" } ?? l.first.map { "\u{2068}\($0.title.isEmpty ? IL.when($0.dk) : $0.title)\u{2069}" } ?? "",
+                       value: l.isEmpty ? "" : l.count == 1 ? "1 lesson" : "\(l.count) lessons", big: false)
     }
     @ViewBuilder private var found: some View {
         if hits.isEmpty { Text(looking ? "Looking" : "Nobody said that yet.").face(.body).foregroundStyle(pal.dim).padding(.top, 8) }

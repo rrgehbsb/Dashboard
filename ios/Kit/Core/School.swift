@@ -75,13 +75,19 @@ final class School {
 
     // MARK: loading
 
-    func load(cls: String?, force: Bool = false) async {
+    /// The timetable saved on the phone, before any internet.
+    func warm(cls: String?) {
         guard let cls, !cls.isEmpty else { return }
         if self.cls != cls {
             self.cls = cls
             week = [:]; days = [:]; tests = []; holidays = []; neighbours = [:]; fetchedAt = nil
             if let d = try? Data(contentsOf: Self.cacheURL(cls)) { apply(d, at: (try? FileManager.default.attributesOfItem(atPath: Self.cacheURL(cls).path)[.modificationDate] as? Date) ?? nil) }
         }
+    }
+
+    func load(cls: String?, force: Bool = false) async {
+        guard let cls, !cls.isEmpty else { return }
+        warm(cls: cls)
         // evenings (when the school posts tomorrow) check more often
         let m = IL.nowMin, fresh: Double = (m >= 18 * 60 && m <= 23 * 60 + 30) ? 120 : 300
         if !force, let f = fetchedAt, Date().timeIntervalSince(f) < fresh { return }
@@ -323,6 +329,19 @@ enum Subjects {
     static func name(_ he: String) -> String {
         let n = School.norm(he)
         return en[n] ?? en[he] ?? he
+    }
+    /// The round picture of a subject.
+    static func icon(_ he: String) -> String {
+        let n = name(he).lowercased()
+        let all: [(String, String)] = [
+            ("cyber", "lock.fill"), ("math", "function"), ("physics", "atom"), ("history", "building.columns.fill"), ("english", "textformat.abc"),
+            ("literature", "books.vertical.fill"), ("hebrew", "text.book.closed.fill"), ("bible", "scroll.fill"), ("civics", "person.2.fill"),
+            ("chemistry", "flask.fill"), ("bio", "leaf.fill"), ("computer", "chevron.left.forwardslash.chevron.right"), ("algorithms", "point.3.connected.trianglepath.dotted"),
+            ("app development", "iphone"), ("pe", "figure.run"), ("electr", "bolt.fill"), ("digital", "cpu.fill"), ("science", "atom"), ("engineering", "gearshape.fill"),
+            ("technology", "gearshape.fill"), ("arabic", "character.bubble.fill"), ("french", "character.bubble.fill"), ("geography", "globe.europe.africa.fill"),
+            ("art", "paintpalette.fill"), ("music", "music.note"), ("road", "car.fill"), ("psychology", "brain.fill"), ("homeroom", "house.fill"), ("project", "lightbulb.fill")
+        ]
+        return all.first { $0.0.count < 4 ? n == $0.0 : n.contains($0.0) }?.1 ?? "book.fill"
     }
     /// "מבחן במתמטיקה" → "Math test"
     static func testTitle(_ t: School.Test, subject: String? = nil) -> String {

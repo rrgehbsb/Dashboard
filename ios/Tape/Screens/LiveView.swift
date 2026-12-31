@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A lesson being taped: how long it's been, the teacher's voice as moving marks, one big
+/// A lesson being taped: how long it's been, the teacher's voice, one big
 /// button, and the words as they're said.
 struct LiveView: View {
     @Environment(TapeModel.self) private var app
     @Environment(\.pal) private var pal
     @Environment(\.scenePhase) private var phase
     @State private var flash = false
-    private var big: CGFloat { min(150, (UIScreen.main.bounds.width - 2 * Look.side) / 2.66) }
+    private var big: CGFloat { min(128, (UIScreen.main.bounds.width - 2 * Look.side) / 2.9) }
 
     var body: some View {
         let r = app.rec
@@ -15,8 +15,8 @@ struct LiveView: View {
             VStack(alignment: .leading, spacing: 0) {
                 TopLine(text: IL.longDate(IL.today))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(lead(r)).face(.title).contentTransition(.opacity).animation(Look.quick, value: r.lesson?.id)
-                        .frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
+                    Text(lead(r)).face(.lead, .medium).foregroundStyle(pal.dim).contentTransition(.opacity).animation(Look.quick, value: r.lesson?.id)
+                        .frame(minHeight: 30, alignment: .bottomLeading).padding(.top, 22)
                     if r.lesson != nil { CountUp(rec: r, size: big).padding(.top, -big * 0.1).padding(.leading, -big * 0.045) }
                     else if let n = r.next {
                         TimelineView(.periodic(from: .now, by: 1)) { _ in BigCount(seconds: Double(n.start * 60) - IL.nowSec, size: big) }
@@ -115,50 +115,20 @@ private struct CountUp: View {
     }
 }
 
-/// What was just said on the left of the hand, what's still ahead until the bell on the right.
+/// The teacher's voice, live: the newest sound on the right.
 struct LiveTape: View {
     let rec: Rec
     var flash = false
-    var tall: CGFloat = 62
-    @Environment(\.pal) private var pal
     @Environment(\.accessibilityReduceMotion) private var still
-    private let per: CGFloat = 24, base: CGFloat = 82 // points for a second
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: still ? 0.5 : nil, paused: rec.phase != .on)) { t in
-            let on = rec.lesson != nil
-            let s = rec.seconds + (on ? min(0.25, max(0, t.date.timeIntervalSince(rec.waveAt))) : 0)
+        TimelineView(.animation(minimumInterval: still ? 0.5 : nil, paused: rec.phase != .on || rec.lesson == nil)) { t in
             let w = rec.wave, sorted = w.sorted()
             let lo = Double(sorted[safe: sorted.count / 10] ?? 60), hi = max(lo + 46, Double(sorted[safe: Int(Double(sorted.count) * 0.96)] ?? 120))
-            let bell = rec.slot.map { Double($0.end * 60) - IL.nowSec }
-            Canvas(rendersAsynchronously: false) { ctx, size in
-                let hx = size.width * 0.66
-                func bar(_ x: CGFloat, _ h: CGFloat, _ o: Double) { ctx.fill(Path(roundedRect: CGRect(x: x - 1.5, y: base - h, width: 3, height: h), cornerRadius: 1.5), with: .color(pal.ink.opacity(o))) }
-                if on {
-                    for (i, b) in w.enumerated() {
-                        let x = hx - CGFloat(s - (rec.seconds - Double(w.count - 1 - i) * 0.25)) * per
-                        guard x > -4, x < hx - 1 else { continue }
-                        bar(x, max(5, CGFloat(min(1, max(0, (Double(b) - lo) / (hi - lo)))) * tall), 0.4 + 0.55 * Double(x / hx))
-                    }
-                    for m in rec.lesson?.marks ?? [] {
-                        let x = hx - CGFloat(s - m) * per
-                        if x > -6, x < hx + 4 { ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: base - tall - 14, width: 6, height: 6)), with: .color(pal.ink)) }
-                    }
-                }
-                // ahead: quiet marks, until the bell
-                let step: CGFloat = 6, shift = CGFloat((s * Double(per)).truncatingRemainder(dividingBy: Double(step)))
-                let end = bell.map { hx + CGFloat($0) * per } ?? .infinity
-                var x = hx + step - (on ? shift : 0)
-                while x < min(size.width + 4, end) { bar(x, 5, 0.24); x += step }
-                if end > hx, end < size.width + 30, let e = rec.slot?.end {
-                    bar(end, 34, 0.9)
-                    ctx.draw(Text(IL.hhmm(e)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.faint), at: CGPoint(x: end, y: base + 18), anchor: .center)
-                }
-                let g: CGFloat = flash ? 10 : 0
-                ctx.fill(Path(roundedRect: CGRect(x: hx - 1.5 - g / 4, y: base - tall - 6 - g, width: 3 + g / 2, height: tall + 14 + g), cornerRadius: 1.5 + g / 4), with: .color(Palette.now))
-            }
+            // a new piece of sound comes every quarter of a second
+            Voice(bars: rec.lesson == nil ? [] : w.suffix(60).map { CGFloat(min(1, max(0, (Double($0) - lo) / (hi - lo)))) },
+                  shift: still ? 0 : CGFloat(min(1, max(0, t.date.timeIntervalSince(rec.waveAt) / 0.25))), loud: flash)
         }
-        .frame(height: base + 30)
-        .accessibilityHidden(true)
+        .frame(height: 74).padding(.vertical, 18)
     }
 }

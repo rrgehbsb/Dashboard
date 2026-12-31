@@ -80,7 +80,7 @@ struct GymView: View {
                 if r != nil, let l = app.lastSet {
                     RulerField(label: "You got", value: Int(l.val.r), range: 0...40, step: 1, big: 5, text: { $0 == 1 ? "1 rep" : "\($0) reps" }) { v in app.fix(l.lift, l.set, SetVal(w: l.val.w, r: Double(v))) }
                         .id("\(l.lift.id)\(l.set)").transition(.opacity)
-                } else if n.lift.gear == .bar, let kg = n.w, kg >= Lifts.bar { PlateBar(kg: kg).padding(.horizontal, -Look.side).transition(.opacity) }
+                } else if n.lift.gear == .bar, let kg = n.w, kg >= Lifts.bar { PlateBar(kg: kg).transition(.opacity) }
             }
             .padding(.top, 14)
             SetMarks(next: n) { sheet = .one(n.lift.id, $0) }.padding(.top, 10)
@@ -109,11 +109,10 @@ struct GymView: View {
     @ViewBuilder private func after(_ w: Workout) -> some View {
         let f = app.finish
         VStack(alignment: .leading, spacing: 0) {
-            Text(f == nil ? w.name : "\(w.name), done in").face(.title).frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
+            Text(f == nil ? w.name : "\(w.name), done in").face(.lead, .medium).foregroundStyle(pal.dim).frame(minHeight: 30, alignment: .bottomLeading).padding(.top, 22)
             if let f {
                 if f.minutes > 0 { Huge(text: String(f.minutes), unit: "min") } else { Huge(text: String(f.sets), unit: f.sets == 1 ? "set" : "sets") }
                 Text(news(f)).face(.body).lineSpacing(2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 48, alignment: .topLeading).padding(.top, -4)
-                Effort(app: app, w: w).frame(height: 76).padding(.horizontal, -Look.side).padding(.top, 10)
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(w.lifts) { l in LiftRow(lift: l, w: w) { withAnimation(Look.spring) { app.pick(l) } } more: { sheet = .lift(l.id) } }
@@ -177,7 +176,7 @@ private struct SetHead: View {
                 .accessibilityAdjustableAction { d in app.turn(l, max(0, v + (d == .increment ? l.step : -l.step) * (l.body ? 2 : 1))) }
         }
         .onAppear {
-            motor.range = WeightRuler.range(l); motor.step = WeightRuler.step(l); motor.bigStep = WeightRuler.big(l); motor.snap = l.body ? 1 : l.step
+            motor.range = Turning.range(l); motor.step = Turning.step(l); motor.bigStep = Turning.big(l); motor.snap = l.body ? 1 : l.step
             motor.place(value)
             motor.onSettle = { x in if abs(x - value) > 0.01 { withAnimation(Look.quick) { app.turn(l, x) } } }
         }
@@ -187,44 +186,17 @@ private struct SetHead: View {
         }
     }
     private var value: Double { next.w ?? Double(next.r) }
-    private var snapped: Double { let s = next.lift.body ? 1 : next.lift.step, r = WeightRuler.range(next.lift); return min(max((motor.value / s).rounded() * s, r.lowerBound), r.upperBound) }
+    private var snapped: Double { let s = next.lift.body ? 1 : next.lift.step, r = Turning.range(next.lift); return min(max((motor.value / s).rounded() * s, r.lowerBound), r.upperBound) }
 }
 
-/// The weight on the ruler. The hand is in the middle: you choose here, nothing runs.
-struct WeightRuler: View {
-    let lift: Lift
-    let motor: RulerMotor
-    var last: Double? = nil
-    @Environment(\.pal) private var pal
+/// How far and how finely the weight of a lift can go.
+enum Turning {
     static func range(_ l: Lift) -> ClosedRange<Double> { switch l.gear { case .bar: 10...320; case .hands: 1...80; case .machine: 1...320; case .body: 1...60 } }
     static func step(_ l: Lift) -> Double { l.gear == .bar ? 2.5 : 1 }
     static func big(_ l: Lift) -> Double { l.gear == .bar ? 10 : 5 }
-    static func per(_ l: Lift) -> CGFloat { switch l.gear { case .bar: 5.2; case .hands: 20; case .machine: 11; case .body: 22 } }
-
-    var body: some View {
-        let step = Self.step(lift), big = Self.big(lift), per = Self.per(lift)
-        GeometryReader { g in
-            RulerFace(value: motor.value, perUnit: per, step: step, range: Self.range(lift), handX: g.size.width / 2, height: 96, base: 56, handHeight: 48,
-                      mark: { u in
-                          let m = u.truncatingRemainder(dividingBy: big) == 0, half = u.truncatingRemainder(dividingBy: big / 2) == 0
-                          return Mark(height: m ? 30 : half ? 20 : 13, opacity: m ? 0.8 : half ? 0.5 : 0.34)
-                      },
-                      label: { u in u.truncatingRemainder(dividingBy: big) == 0 ? Gym.num(u) : nil },
-                      extra: { ctx, _, x in
-                          // where you were last time
-                          guard let last, abs(last - motor.value) > step * 0.4 else { return }
-                          let p = x(last)
-                          ctx.fill(Path(roundedRect: CGRect(x: p - 1.5, y: 56 - 38, width: 3, height: 38), cornerRadius: 1.5), with: .color(pal.ink.opacity(0.95)))
-                          if abs(p - g.size.width / 2) > 26 { ctx.draw(Text("last").font(.system(size: 13, weight: .medium)).foregroundStyle(pal.faint), at: CGPoint(x: p, y: 8)) }
-                      })
-                .rulerDrag(motor, perUnit: per)
-        }
-        .frame(height: 96)
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
-    }
 }
 
-/// What to put on one side of the bar, drawn the way you see it when you load it.
+/// What to put on each side of the bar: every plate with its number, the heavier the bigger.
 struct PlateBar: View {
     let kg: Double
     @Environment(\.pal) private var pal
@@ -233,33 +205,21 @@ struct PlateBar: View {
         var n: [Double: Int] = [:]
         return Lifts.plates(kg).map { d in n[d, default: 0] += 1; return Disc(id: "\(d)-\(n[d]!)", kg: d) }
     }
-    private static let look: [Double: (h: CGFloat, w: CGFloat)] = [25: (64, 12), 20: (64, 10), 15: (54, 9), 10: (44, 8), 5: (32, 7), 2.5: (24, 6), 1.25: (17, 5)]
+    private static let size: [Double: CGFloat] = [25: 58, 20: 54, 15: 50, 10: 46, 5: 42, 2.5: 40, 1.25: 40]
 
     var body: some View {
         let l = discs
-        HStack(alignment: .top, spacing: 0) {
-            ZStack {
-                Rectangle().fill(pal.hair).frame(height: 3)
-                Capsule().fill(pal.ink.opacity(0.46)).frame(width: 5, height: 20).frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .frame(width: Look.side + 26, height: 64)
+        HStack(spacing: 6) {
             ForEach(l) { d in
-                let s = Self.look[d.kg] ?? (20, 6)
-                VStack(spacing: 6) {
-                    ZStack {
-                        Rectangle().fill(pal.hair).frame(height: 3)
-                        Capsule().fill(pal.ink).frame(width: s.w, height: s.h)
-                    }
-                    .frame(width: 32, height: 64)
-                    Text(Gym.num(d.kg)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.faint).fixedSize()
-                }
-                .transition(.asymmetric(insertion: .offset(x: 60).combined(with: .opacity), removal: .offset(x: 60).combined(with: .opacity)))
+                let s = Self.size[d.kg] ?? 40
+                Text(Gym.num(d.kg)).font(.system(size: d.kg < 5 ? 13 : 16, weight: .semibold)).monospacedDigit().foregroundStyle(pal.ink).fixedSize()
+                    .frame(width: s, height: s).background(pal.ink.opacity(0.13), in: .circle)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-            Rectangle().fill(pal.hair).frame(width: 40, height: 3).frame(height: 64)
-            Spacer(minLength: 0)
-            Text(l.isEmpty ? "Just the bar" : "On each side").face(.small).foregroundStyle(pal.faint).frame(height: 64).padding(.trailing, Look.side)
+            Spacer(minLength: 8)
+            Text(l.isEmpty ? "Just the bar" : "On each side").face(.small).foregroundStyle(pal.dim).fixedSize()
         }
-        .frame(height: 86, alignment: .top)
+        .frame(height: 62)
         .animation(.spring(duration: 0.34, bounce: 0.16), value: l.map(\.id))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l.isEmpty ? "Just the bar" : "On each side: \(ListFormatter.localizedString(byJoining: l.map { Gym.num($0.kg) }))")
@@ -393,33 +353,6 @@ private struct LiftRow: View {
         .buttonStyle(PressRow())
         .contextMenu { Button("How it’s going", action: more) }
         .accessibilityAction(named: "How it’s going", more)
-    }
-}
-
-/// The whole workout as marks: one for every set, as tall as it was hard for you.
-private struct Effort: View {
-    let app: TankModel
-    let w: Workout
-    @Environment(\.pal) private var pal
-    var body: some View {
-        let groups = w.lifts.compactMap { l -> (name: String, h: [CGFloat], best: Bool)? in
-            let s = app.sets(l).compactMap { $0 }
-            guard !s.isEmpty else { return nil }
-            let top = max(1, app.past(l.id).map { Gym.score($0.top) }.max() ?? 1)
-            return (l.name, s.map { CGFloat(max(0.2, min(1, (Gym.score($0) / top - 0.5) * 2))) }, app.finish?.news.contains { $0.id == l.id } ?? false)
-        }
-        Canvas { ctx, size in
-            let total = groups.reduce(0) { $0 + $1.h.count }, gap = min(20, (size.width - 2 * Look.side) / CGFloat(max(1, total + groups.count * 2)))
-            var x = Look.side + 1
-            for g in groups {
-                for h in g.h {
-                    ctx.fill(Path(roundedRect: CGRect(x: x - 1.5, y: 60 - 52 * h, width: 3, height: 52 * h), cornerRadius: 1.5), with: .color(pal.ink.opacity(g.best ? 1 : 0.5)))
-                    x += gap
-                }
-                x += gap * 1.6
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 

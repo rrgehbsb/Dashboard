@@ -34,15 +34,18 @@ struct TripSheet: View {
                     }
                     PlanRow(icon: p.dir == "to" ? "book.fill" : "house.fill", name: p.dir == "to" ? "School" : "Home", at: w.arrive)
                     if let note = room(p, w) { Text(note).face(.small).foregroundStyle(pal.faint).padding(.top, 10).fixedSize(horizontal: false, vertical: true) }
-                    if w.id != p.pick.id {
-                        Button("Take this one") { Buzz.done(); app.choose(w, in: p); dismiss() }
-                            .buttonStyle(MainButton()).padding(.top, 22)
-                    }
                 }
                 .padding(.horizontal, Look.side).padding(.top, 14).padding(.bottom, 30)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .bottom) {
+            if w.id != p.pick.id {
+                Button("Take this one") { Buzz.done(); app.choose(w, in: p); dismiss() }
+                    .buttonStyle(MainButton()).padding(.horizontal, Look.side).padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .presentationDetents([.large])
     }
 

@@ -26,15 +26,14 @@ struct LessonView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(l.name), \(IL.whenMid(l.dk)) at \(IL.hhmm(l.start))").face(.small, .medium).foregroundStyle(pal.faint)
-                        Text(l.title.isEmpty ? l.name : l.title).face(.title).fixedSize(horizontal: false, vertical: true)
-                            .hebrew().frame(maxWidth: .infinity, alignment: l.title.isEmpty ? .leading : .trailing).padding(.top, 14)
+                        Text("\(l.name), \(IL.whenMid(l.dk)) at \(IL.hhmm(l.start))").face(.lead, .medium).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
                             BigCount(seconds: max(0, reel.length - motor.value), size: big).padding(.leading, -big * 0.045)
                             Spacer(minLength: 8)
                             choice(l)
                         }
-                        .padding(.top, 2)
+                        .padding(.vertical, -4)
+                        if !l.title.isEmpty { Text("\u{2068}\(l.title)\u{2069}").face(.lead, .semibold).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4) }
                         Group {
                             if let w = Words.at(lines, reel.spot(motor.value)?.t ?? 0), motor.value > 0.5 {
                                 Text(w.s).face(.body).foregroundStyle(pal.ink).lineSpacing(2).lineLimit(3).hebrew().frame(maxWidth: .infinity, alignment: .trailing).id(w.t).transition(.blurReplace)

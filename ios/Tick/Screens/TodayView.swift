@@ -178,7 +178,7 @@ private struct Ahead: View {
         let now = sec / 60, m = Moments.now(app, plan, sec: sec)
         if let d = m.trip, let tp = d == "to" ? plan.morning : plan.afternoon {
             let legs = tp.pick.legs(tp.dir, walk: app.commute.walk1).filter { $0.kind != .walk && Double($0.end) > now }
-            return legs.map { l in Line(id: "leg\(l.id)", icon: l.kind == .train ? "tram.fill" : "bus.fill", name: l.name, note: "Off at " + IL.hhmm(l.end), at: l.at, trip: tp) }
+            return legs.map { l in Line(id: "leg\(l.id)", icon: l.kind == .train ? "tram.fill" : "bus.fill", name: l.name, note: l.end > l.at ? "Off at " + IL.hhmm(l.end) : "A minute", at: l.at, trip: tp) }
                 + [Line(id: "end", icon: d == "to" ? "book.fill" : "house.fill", name: d == "to" ? "At school" : "Home", note: "", at: tp.pick.arrive, trip: tp)]
         }
         return plan.blocks.filter { $0.kind != .wake && $0.kind != .sleep && Double($0.start) > now }.prefix(3).map { b in
@@ -193,22 +193,7 @@ struct PlanRow: View {
     let icon: String, name: String
     var note = ""
     let at: Int
-    @Environment(\.pal) private var pal
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(pal.ink)
-                .frame(width: 46, height: 46).background(pal.ink.opacity(0.13), in: .circle)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).face(.body, .semibold).fixedSize(horizontal: false, vertical: true)
-                if !note.isEmpty { Text(note).face(.small).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true) }
-            }
-            Spacer(minLength: 8)
-            Text(IL.hhmm(at)).face(.lead, .semibold).monospacedDigit()
-        }
-        .foregroundStyle(pal.ink).multilineTextAlignment(.leading)
-        .frame(minHeight: 62)
-        .accessibilityElement(children: .combine)
-    }
+    var body: some View { IconRow(icon: icon, name: name, note: note, value: IL.hhmm(at)) }
     static func icon(_ k: DayPlan.Kind) -> String {
         switch k {
         case .school: "book.fill"

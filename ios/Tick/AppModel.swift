@@ -40,6 +40,8 @@ final class AppModel: KnowsSchool {
         demo = UserDefaults.standard.bool(forKey: "demo")
         if demo { startDemo(); if UserDefaults.standard.bool(forKey: "demoNew") { setupOpen = true } }
         else if supa.session != nil { startRows() }
+        transit.warm()
+        school.warm(cls: schoolSettings.cls)
     }
 
     // MARK: session
