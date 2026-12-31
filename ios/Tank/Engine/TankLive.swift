@@ -13,7 +13,7 @@ enum TankLive {
         }
         let l = n.lift
         var s = TankAttributes.ContentState(mode: .set, lift: l.name, big: n.w.map(Gym.num) ?? String(n.r), unit: l.body ? "reps" : l.gear == .hands ? "\(l.unit) each" : l.unit,
-                                            todo: l.body ? "" : "\(n.r) \(n.r == 1 ? "rep" : "reps")", count: "Set \(n.set + 1) of \(max(l.sets, n.set + 1))")
+                                            todo: l.body ? "" : "\(n.r) \(n.r == 1 ? "rep" : "reps")", count: "set \(n.set + 1) of \(max(l.sets, n.set + 1))")
         if let r = m.resting { s.mode = .rest; s.from = r.from; s.until = r.until; s.got = m.lastSet.map { Int($0.val.r) } }
         return s
     }

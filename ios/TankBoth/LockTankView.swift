@@ -76,7 +76,7 @@ struct LockTankView: View {
     }
     @ViewBuilder private var foot: some View {
         HStack(spacing: 0) {
-            Text(resting ? "\(s.big) \(s.unit)\(s.todo.isEmpty ? "" : ", \(s.todo)")" : s.mode == .done ? s.todo : [s.todo, s.count].filter { !$0.isEmpty }.joined(separator: ", "))
+            Text(s.line(resting: resting))
                 .foregroundStyle(.white.opacity(0.62)).lineLimit(s.mode == .done ? 2 : 1).minimumScaleFactor(0.8)
             Spacer(minLength: 10)
             if resting, let g = s.got {

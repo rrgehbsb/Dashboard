@@ -189,7 +189,7 @@ struct TankLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         if resting, let a = c.state.from, let b = c.state.until { RestBar(from: a, until: b) }
-                        Text(resting ? "\(c.state.big) \(c.state.unit)\(c.state.todo.isEmpty ? "" : ", \(c.state.todo)")" : [c.state.todo, c.state.count].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.62))
+                        Text(c.state.line(resting: resting)).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.62))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.top, 4)
                 }

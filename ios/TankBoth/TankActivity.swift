@@ -11,10 +11,16 @@ struct TankAttributes: ActivityAttributes {
         var big: String             // "82.5", or the reps with your own weight, or the minutes when it's done
         var unit: String            // "kg", "kg each", "reps", "min"
         var todo: String            // "8 reps"
-        var count: String           // "Set 2 of 3"
+        var count: String           // "set 2 of 3"
         var from: Date? = nil       // the rest
         var until: Date? = nil
         var got: Int? = nil         // reps of the set you just did
+
+        /// "8 reps, set 2 of 3", with the weight in front of it while you rest.
+        func line(resting: Bool) -> String {
+            let s = [resting ? "\(big) \(unit)" : "", todo, mode == .done ? "" : count].filter { !$0.isEmpty }.joined(separator: ", ")
+            return s.prefix(1).uppercased() + s.dropFirst()
+        }
     }
     var day: String
 }
