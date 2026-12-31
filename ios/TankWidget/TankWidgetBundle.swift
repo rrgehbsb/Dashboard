@@ -142,7 +142,7 @@ private struct GymSmall: View {
     }
 }
 private struct TickMarkStill: View {
-    var body: some View { TickShape(t: 1).stroke(.white, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)) }
+    var body: some View { CheckShape().stroke(.white, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)) }
 }
 
 /// The round one on the lock screen: how full you are. Tap it to add food.

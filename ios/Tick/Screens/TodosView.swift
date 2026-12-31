@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// What's left today. Tap a line and its dash bends into a check.
+/// What's left today. Tap a line and its circle fills.
 struct TodayList: View {
     var openAll: () -> Void
     var openWeek: (String) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
-    static let shown = 5
+    static let shown = 4
 
     var body: some View {
         let today = IL.today
@@ -46,7 +46,7 @@ struct TodayList: View {
         let plan = app.plan(IL.today).blocks.first { $0.kind == .study && $0.id == "study-" + t.id && $0.end > IL.nowMin }
         return Button { openWeek(t.dk) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(t.title) \(IL.whenMid(t.dk))").face(.lead, .regular).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
+                Text("\(t.title) \(IL.whenMid(t.dk))").face(.body, .medium).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
                 if let p = plan { Text("Study \(IL.span(p.end - p.start)) today, at \(IL.hhmm(p.start))").face(.small).foregroundStyle(pal.faint) }
             }
             .multilineTextAlignment(.leading)
@@ -87,7 +87,7 @@ struct HomeworkRow: View {
     }
 }
 
-/// Dash, words, a small note. Ticking draws the check, then a line through the words.
+/// Circle, words, a small note. Ticking draws the check, then a line through the words.
 struct LineRow: View {
     let text: String
     var side: String? = nil
@@ -100,9 +100,9 @@ struct LineRow: View {
             withAnimation(Look.spring) { tick() }
         } label: {
             HStack(alignment: .top, spacing: 0) {
-                TickMark(done: done, size: 20, weight: 2.5).frame(width: 40, height: 27, alignment: .leading)
+                TickMark(done: done, size: 20, weight: 2.5).frame(width: 40, height: 22, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(text).face(.lead, .regular)
+                    Text(text).face(.body, .medium)
                         .foregroundStyle(done ? pal.faint : pal.ink)
                         .strikethrough(done, color: pal.faint)
                         .multilineTextAlignment(.leading)
@@ -111,8 +111,8 @@ struct LineRow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 11)
-            .frame(minHeight: 52)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
         }
         .buttonStyle(PressRow())
         .accessibilityLabel(text)

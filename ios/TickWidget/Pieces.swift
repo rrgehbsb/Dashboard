@@ -104,13 +104,17 @@ struct AheadRuler: View {
     }
 }
 
-/// A dash that is a check when it's done (a Toggle, so it flips at once).
+/// The round tick of the app, small (a Toggle, so it fills at once).
 struct TickToggle: ToggleStyle {
     func makeBody(configuration c: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            TickShape(t: c.isOn ? 1 : 0)
-                .stroke(c.isOn ? Color.orange : .white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .frame(width: 15, height: 15).alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1.5 }
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            ZStack {
+                Circle().fill(.white.opacity(c.isOn ? 1 : 0.16))
+                Circle().strokeBorder(.white.opacity(c.isOn ? 0 : 0.22), lineWidth: 1)
+                if c.isOn { CheckShape().stroke(.black, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).blendMode(.destinationOut) }
+            }
+            .compositingGroup()
+            .frame(width: 19, height: 19).alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 3.5 }
             c.label.strikethrough(c.isOn).opacity(c.isOn ? 0.46 : 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

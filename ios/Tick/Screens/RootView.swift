@@ -31,7 +31,7 @@ struct MainView: View {
         // the round button on the right isn't a page: it opens the add box over whatever you're on
         let pick = Binding(get: { spot }, set: { s in if s == .add { Buzz.tap(); app.addOpen = true } else { spot = s } })
         TabView(selection: pick) {
-            Tab("Today", systemImage: "calendar.day.timeline.left", value: Spot.today) { page { TodayView(spot: $spot) } }
+            Tab("Today", systemImage: "circle.righthalf.filled", value: Spot.today) { page { TodayView(spot: $spot) } }
             Tab("Week", systemImage: "calendar", value: Spot.week) { page { WeekView() } }
             Tab("Friends", systemImage: "person.2", value: Spot.friends) { page { FriendsView() } }
             Tab("Add", systemImage: "plus", value: Spot.add, role: .round) { Color.clear }

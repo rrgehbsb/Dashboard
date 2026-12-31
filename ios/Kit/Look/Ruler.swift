@@ -146,8 +146,8 @@ struct RulerFace: View {
             var u = (first / step).rounded(.up) * step
             while u <= last + 0.0001 {
                 let m = mark(u), px = x(u)
-                let r = CGRect(x: px - m.width / 2, y: base - m.height, width: m.width, height: m.height)
-                ctx.fill(Path(roundedRect: r, cornerRadius: m.width / 2), with: .color(pal.ink.opacity(m.opacity)))
+                let d = max(2.2, min(CGFloat(step) * perUnit - 2, 8, m.height / 6.5))
+                ctx.fill(Path(ellipseIn: CGRect(x: px - d / 2, y: base - 9 - d / 2, width: d, height: d)), with: .color(pal.ink.opacity(m.opacity)))
                 if let t = label(u) {
                     ctx.draw(Text(t).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.faint), at: CGPoint(x: px, y: base + 18), anchor: .center)
                 }
@@ -155,8 +155,9 @@ struct RulerFace: View {
             }
             extra?(&ctx, size, x)
             if hand {
-                let r = CGRect(x: handX - 1.5, y: base - handHeight, width: 3, height: handHeight + 8)
-                ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(handColor))
+                var glow = ctx
+                glow.addFilter(.shadow(color: pal.ink.opacity(0.7), radius: 9))
+                glow.fill(Path(ellipseIn: CGRect(x: handX - 7.5, y: base - 16.5, width: 15, height: 15)), with: .color(pal.ink))
             }
         }
         .frame(height: height)
@@ -199,7 +200,7 @@ extension View {
     }
 }
 
-/// A setting with a number: turn the little ruler instead of tapping plus ten times.
+/// A setting with a number: minus, the number, plus. Keep a finger on it and it runs.
 struct RulerField: View {
     let label: String
     var note: String? = nil
@@ -210,38 +211,39 @@ struct RulerField: View {
     let text: (Int) -> String
     let set: (Int) -> Void
     @Environment(\.pal) private var pal
-    @State private var motor = RulerMotor(0, in: 0...1, step: 1, bigStep: 5, snap: 1)
-    private let gap: CGFloat = 12
 
     var body: some View {
-        let cur = Int((motor.value / Double(step)).rounded()) * step
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).face(.body).foregroundStyle(pal.ink).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
-                Text(text(min(max(cur, range.lowerBound), range.upperBound))).face(.body, .semibold).monospacedDigit().foregroundStyle(pal.ink)
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label).face(.body).foregroundStyle(pal.ink)
+                if let note { Text(note).face(.small).foregroundStyle(pal.faint) }
             }
-            if let note { Text(note).face(.small).foregroundStyle(pal.faint).fixedSize(horizontal: false, vertical: true) }
-            GeometryReader { g in
-                RulerFace(value: motor.value, perUnit: gap / CGFloat(step), step: Double(step), range: Double(range.lowerBound)...Double(range.upperBound),
-                          handX: g.size.width / 2, height: 46, base: 34,
-                          handHeight: 28, handColor: motor.moving ? Palette.now : pal.ink, // orange only while you turn it
-                          mark: { u in Mark(height: Int(u) % big == 0 ? 20 : 11, opacity: Int(u) % big == 0 ? 0.75 : 0.35) })
-                    .rulerDrag(motor, perUnit: gap / CGFloat(step))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 0) {
+                button("minus", -step)
+                Text(text(value)).face(.body, .semibold).monospacedDigit().foregroundStyle(pal.ink)
+                    .contentTransition(.numericText(value: Double(value))).frame(minWidth: 54).fixedSize()
+                button("plus", step)
             }
-            .frame(height: 46)
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.88), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            .glassEffect(.regular.interactive(), in: .capsule)
         }
-        .padding(.vertical, 10)
-        .onAppear {
-            motor.range = Double(range.lowerBound)...Double(range.upperBound)
-            motor.step = Double(step); motor.bigStep = Double(big); motor.snap = Double(step)
-            motor.place(Double(value))
-            motor.onSettle = { v in let n = Int(v.rounded()); if n != value { set(n) } }
-        }
-        .onChange(of: value) { _, v in motor.place(Double(v)); motor.onSettle = { x in let n = Int(x.rounded()); if n != v { set(n) } } }
+        .padding(.vertical, 9).frame(minHeight: 58)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label).accessibilityValue(text(value))
-        .accessibilityAdjustableAction { d in set(min(max(value + (d == .increment ? step : -step), range.lowerBound), range.upperBound)) }
+        .accessibilityAdjustableAction { d in move(d == .increment ? step : -step) }
+    }
+
+    private func move(_ d: Int) {
+        let n = min(max(value + d, range.lowerBound), range.upperBound)
+        guard n != value else { return }
+        Buzz.tap(); withAnimation(Look.quick) { set(n) }
+    }
+    private func button(_ icon: String, _ d: Int) -> some View {
+        Button { move(d) } label: {
+            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(pal.ink.opacity(d < 0 ? (value > range.lowerBound ? 1 : 0.3) : (value < range.upperBound ? 1 : 0.3)))
+                .frame(width: 46, height: 46).contentShape(Rectangle())
+        }
+        .buttonRepeatBehavior(.enabled)
     }
 }
