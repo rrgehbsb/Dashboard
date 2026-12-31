@@ -23,6 +23,7 @@ enum TapeSnap {
             let d = IL.add(IL.today, i)
             if let s = m.slots(d).first(where: { i > 0 || $0.end > IL.nowMin }) { f.first = s.start; f.firstName = Subjects.name(s.subject); f.firstDay = d; break }
         }
+        f.playing = m.deck.playing
         f.shift = IL.shift
         guard f != last else { return }
         last = f

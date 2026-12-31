@@ -26,7 +26,7 @@ struct LiveView: View {
                         .frame(minHeight: 44, alignment: .topLeading).padding(.top, -4)
                 }
                 .padding(.horizontal, Look.side)
-                LiveTape(rec: r, flash: flash).padding(.top, 8)
+                LiveTape(rec: r, flash: flash)
                 if r.lesson != nil {
                     Button {
                         r.mark()
@@ -35,7 +35,7 @@ struct LiveView: View {
                     } label: { Text("This is on the test") }
                         .buttonStyle(MainButton()).padding(.horizontal, Look.side).padding(.top, 14)
                         .accessibilityHint("Remembers this moment")
-                    words(r).padding(.horizontal, Look.side).padding(.top, 26)
+                    words(r).padding(.horizontal, Look.side).padding(.top, 18)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     if !app.slots(IL.today).isEmpty {
@@ -46,7 +46,7 @@ struct LiveView: View {
                         if r.lesson != nil { Button("Don’t keep this one") { Buzz.tap(); withAnimation(Look.quick) { r.skip() } }.face(.body).foregroundStyle(pal.dim).frame(minHeight: 52) }
                     }
                 }
-                .padding(.horizontal, Look.side).padding(.top, 22)
+                .padding(.horizontal, Look.side).padding(.top, 14)
             }
             .padding(.bottom, 40)
         }
@@ -73,20 +73,25 @@ struct LiveView: View {
     }
     private var dayNote: String { app.slots(IL.today).last.map { "Every lesson until \(IL.hhmm($0.end)), without the breaks." } ?? "" }
 
-    /// The last sentences; the one being said is white.
-    private func words(_ r: Rec) -> some View {
-        let l = Array((r.said + r.saying).suffix(4))
-        return VStack(alignment: .leading, spacing: 10) {
-            if l.isEmpty { Text("Listening. The words show up here.").face(.body).foregroundStyle(pal.faint).environment(\.layoutDirection, .leftToRight) }
-            ForEach(Array(l.enumerated()), id: \.element.t) { i, w in
-                Text(w.s).face(.lead).foregroundStyle(i == l.count - 1 ? pal.ink : pal.ink.opacity(0.28 + 0.09 * Double(i)))
-                    .fixedSize(horizontal: false, vertical: true).transition(.opacity)
+    /// The last sentences, moving up as new ones come; the one being said is white.
+    @ViewBuilder private func words(_ r: Rec) -> some View {
+        let l = Array((r.said + r.saying).suffix(5))
+        if l.isEmpty {
+            Text("Listening. The words show up here.").face(.body).foregroundStyle(pal.faint).frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .topLeading)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(l.enumerated()), id: \.element.t) { i, w in
+                    Text(w.s).face(.lead).foregroundStyle(i == l.count - 1 ? pal.ink : pal.ink.opacity(0.46))
+                        .fixedSize(horizontal: false, vertical: true).transition(.opacity)
+                }
             }
+            .hebrew()
+            .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .bottomLeading)
+            .environment(\.layoutDirection, .rightToLeft)
+            .clipped()
+            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.42)], startPoint: .top, endPoint: .bottom) }
+            .animation(.easeOut(duration: 0.22), value: l.map(\.t))
         }
-        .hebrew()
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-        .environment(\.layoutDirection, .rightToLeft)
-        .animation(.easeOut(duration: 0.18), value: l.first?.t)
     }
     private func stop() {
         let day = app.rec.wholeDay

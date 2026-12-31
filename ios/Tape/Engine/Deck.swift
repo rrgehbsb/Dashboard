@@ -7,7 +7,7 @@ import Observation
 @MainActor @Observable
 final class Deck {
     private(set) var reel: Reel?
-    private(set) var playing = false
+    private(set) var playing = false { didSet { if playing != oldValue { onTurn?() } } }
     var speed: Double = { let v = UserDefaults.standard.double(forKey: "tape.speed"); return v >= 0.5 ? v : 1 }() {
         didSet { UserDefaults.standard.set(speed, forKey: "tape.speed"); rebase(); pitch.rate = Float(speed); tell() }
     }
@@ -19,6 +19,8 @@ final class Deck {
     @ObservationIgnored var name: (String) -> (title: String, line: String) = { _ in ("Lesson", "") }
     /// A lesson was heard to its end.
     @ObservationIgnored var onHeard: ((String) -> Void)?
+    /// Started or stopped (the widget shows it).
+    @ObservationIgnored var onTurn: (() -> Void)?
     /// Runs without sound (sample data).
     @ObservationIgnored var silent = false
 

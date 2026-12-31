@@ -1,3 +1,5 @@
+import AppIntents
+import BackgroundTasks
 import SwiftUI
 
 @main
@@ -15,8 +17,13 @@ struct TapeApp: App {
             guard let dk = app.tapes.lastDay else { return "No lessons on tape yet." }
             let r = app.reel(day: dk)
             guard r.length > 0 else { return "No lessons on tape yet." }
+            if app.deck.playing { app.deck.pause(); return "Paused." }
             app.deck.load(r); app.deck.play()
             return "\(IL.when(dk)) in \(max(1, Int((r.length / 60).rounded()))) minutes."
+        }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: TapeModel.later, using: .main) { t in
+            let job = Task { @MainActor in await app.catchUp(); t.setTaskCompleted(success: !Task.isCancelled) }
+            t.expirationHandler = { job.cancel() }
         }
     }
 
@@ -31,7 +38,17 @@ struct TapeApp: App {
         }
         .onChange(of: phase) { _, p in
             if p == .active { Task { await app.wake() } }
-            if p == .background { app.sleep() }
+            if p == .background { app.sleep(); app.planLater() }
         }
+    }
+}
+
+/// What Siri, Spotlight and Shortcuts know without any setup.
+struct TapeShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: RecordDayIntent(), phrases: ["Record school with \(.applicationName)", "Start \(.applicationName)"], shortTitle: "Record school", systemImageName: "mic")
+        AppShortcut(intent: RecordLessonIntent(), phrases: ["Record this lesson with \(.applicationName)"], shortTitle: "This lesson", systemImageName: "waveform")
+        AppShortcut(intent: PlayDayIntent(), phrases: ["Play my lessons in \(.applicationName)", "Play \(.applicationName)"], shortTitle: "Play my lessons", systemImageName: "play")
+        AppShortcut(intent: StopTapeIntent(), phrases: ["Stop \(.applicationName)"], shortTitle: "Stop", systemImageName: "stop")
     }
 }

@@ -115,8 +115,10 @@ struct TapeRuler: View {
                     Color.clear.onChange(of: t.date) { if mine { motor.place(deck.now) } }
                 }
             }
-            .onAppear { fit() }
+            .onAppear { fit(); app.here = reel.key }
+            .onDisappear { if app.here == reel.key { app.here = nil } }
             .onChange(of: reel) { fit() }
+            .onChange(of: reel.key) { _, k in app.here = k }
             .onChange(of: deck.reel?.key) { fit() }
             .onChange(of: deck.playing) { if mine { motor.place(deck.now) } }
             .accessibilityElement()

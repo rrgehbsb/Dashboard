@@ -31,6 +31,7 @@ final class Rec {
     @ObservationIgnored private var slots: [Slot] = []
     @ObservationIgnored private var skipped: Set<Int> = [] // lessons you said no to today (by start)
     @ObservationIgnored private var until: Double?
+    @ObservationIgnored private var beats = 0
     @ObservationIgnored private var dropped: Set<String> = []            // "not this one"
     @ObservationIgnored private var bin: [String: (Lesson, [Line])] = [:] // …kept until Undo is gone
     @ObservationIgnored private var bg = UIBackgroundTaskIdentifier.invalid
@@ -60,11 +61,13 @@ final class Rec {
     func start(day: Bool, _ m: TapeModel) async -> String {
         model = m
         trouble = nil
+        guard m.signedIn || m.demo else { return "Open Tape and sign in first." }
         guard await Self.allowed() else { return say("Tape needs the microphone. Open Tape once and allow it.") }
+        await m.ready()
         slots = m.slots(IL.today)
         let now = IL.nowSec / 60
         if day {
-            guard let last = slots.last else { return "No lessons to tape today." }
+            guard let last = slots.last else { return m.schoolSettings.cls == nil ? "Pick your class in Tape first." : "No lessons to tape today." }
             guard now < Double(last.end) else { return "School’s over for today." }
         }
         if phase == .off {
@@ -170,10 +173,12 @@ final class Rec {
     private func step() {
         guard phase != .off else { return }
         let now = IL.nowSec / 60
+        beats += 1
         if wholeDay {
+            if beats % 60 == 0, let m = model { follow(m) }
             let s = slots.first { now >= Double($0.start) && now < end($0) && !skipped.contains($0.start) }
             if let s {
-                if slot != s { close(); begin(s) }
+                if slot?.start != s.start || lesson == nil { close(); begin(s) } else if slot != s { slot = s; rename(s) }
             } else {
                 if lesson != nil, slot != nil || until.map({ now >= $0 }) ?? false { close() }
                 let n = slots.first { Double($0.start) > now }
@@ -182,6 +187,20 @@ final class Rec {
             }
             next = slots.first { Double($0.start) > now }
         } else if let u = until, now >= u { stop() }
+    }
+
+    /// The school changes a lesson during the day: the tape follows.
+    private func follow(_ m: TapeModel) {
+        if beats % 600 == 0 { Task { await m.school.load(cls: m.schoolSettings.cls) } }
+        let f = m.slots(IL.today)
+        if !f.isEmpty { slots = f }
+    }
+    private func rename(_ s: Slot) {
+        guard var l = lesson, l.subject != s.subject || l.teacher != s.teacher else { return show() }
+        l.subject = s.subject; l.teacher = s.teacher
+        lesson = l
+        model?.tapes.put(l)
+        show()
     }
 
     private func begin(_ s: Slot?) {
@@ -231,8 +250,9 @@ final class Rec {
     private func letSleep() { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
 
     /// Sample data for the demo screens (nothing is recorded).
-    func pretend(_ l: Lesson, _ s: Slot?, _ words: [Line], _ t: Double) {
-        lesson = l; slot = s; said = words; seconds = t; phase = .on; wholeDay = true
+    func pretend(_ l: Lesson, _ s: Slot?, _ words: [Line], _ t: Double, _ w: [UInt8]) {
+        lesson = l; slot = s; said = words; seconds = t; phase = .on; wholeDay = true; wave = w
+        next = s.flatMap { x in Sample.slots[IL.weekday(IL.today)]?.first { $0.start >= x.end } }
         waveAt = Date().addingTimeInterval(-0.25)
     }
     func pretendWave(_ b: UInt8, _ t: Double, _ a: [Line], _ now: [Line]) {

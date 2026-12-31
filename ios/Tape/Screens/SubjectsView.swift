@@ -75,7 +75,7 @@ struct SubjectsView: View {
                 Text(test.map { "Test \(IL.daysFrom($0) > 6 ? "on " : "")\(IL.whenMid($0))" } ?? l.first.map { "\u{2068}\($0.title.isEmpty ? IL.when($0.dk) : $0.title)\u{2069}" } ?? "").face(.small).foregroundStyle(pal.faint)
             }
             Spacer(minLength: 0)
-            Text(l.isEmpty ? "" : "\(l.count)").face(.body).monospacedDigit().foregroundStyle(pal.faint)
+            Text(l.isEmpty ? "" : l.count == 1 ? "1 lesson" : "\(l.count) lessons").face(.small).monospacedDigit().foregroundStyle(pal.faint)
         }
         .frame(minHeight: 64)
     }
@@ -150,7 +150,7 @@ struct SubjectView: View {
 
     private func practice(_ mine: [Exam], enough: Bool) -> some View {
         Part(title: "Practice tests") {
-            Text("Like your teacher’s own: from what was said in class, at that level, with full solutions.").face(.body).foregroundStyle(pal.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
+            if mine.isEmpty { Text("Like your teacher’s own: from what was said in class, at that level, with full solutions.").face(.body).foregroundStyle(pal.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14) }
             ForEach(mine) { e in
                 Button { open = e } label: { ValueLine(label: "\u{2068}\(e.title)\u{2069}", value: "\(e.questions.count) questions, \(e.minutes) min") }.buttonStyle(PressRow())
                     .contextMenu { Button("Delete", role: .destructive) { app.removeExam(e) } }

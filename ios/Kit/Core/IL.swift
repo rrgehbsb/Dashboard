@@ -106,7 +106,7 @@ enum IL {
         if d == 1 { return "Tomorrow" }
         if d == -1 { return "Yesterday" }
         if d > 1 && d < 7 { return dayLong[weekday(dk)] }
-        let y = year(dk) != year(today) ? " \(year(dk))" : ""
+        let y = abs(d) > 180 ? " \(year(dk))" : ""
         return shortDate(dk) + y
     }
     /// like when(), but "today"/"tomorrow" in lower case for the middle of a sentence

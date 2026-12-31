@@ -206,13 +206,13 @@ enum Sample {
         let (l0, lines) = make(k, IL.today, s.start, heard: false, id: "\(IL.today)-live-demo")
         var l = Lesson(id: l0.id, dk: l0.dk, start: s.start); l.subject = s.subject
         let at = Double(IL.nowMin - s.start) * 60
-        m.rec.pretend(l, s, lines.filter { $0.e < at }, at)
+        let lv = Array(l0.levels)
+        m.rec.pretend(l, s, lines.filter { $0.e < at }, at, (0..<90).map { lv[(Int(at) + $0 * 7) % lv.count] })
         let next = lines.first { $0.e >= at }?.s.split(separator: " ").map(String.init) ?? []
         Task { @MainActor in
             var t = at, w = 0, i = 0
-            let lv = Array(l0.levels)
             while !Task.isCancelled, m.rec.running {
-                m.rec.pretendWave(lv[(Int(t) + i * 7) % lv.count], t, lines.filter { $0.e < at }, w > 0 ? [Line(t: at, e: t, s: next.prefix(w).joined(separator: " "))] : [])
+                m.rec.pretendWave(lv[(Int(at) + (90 + i) * 7) % lv.count], t, lines.filter { $0.e < at }, w > 0 ? [Line(t: at, e: t, s: next.prefix(w).joined(separator: " "))] : [])
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 t += 0.25; i += 1
                 if i % 2 == 0, w < next.count { w += 1 }

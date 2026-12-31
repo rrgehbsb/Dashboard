@@ -11,9 +11,12 @@ struct ExamView: View {
     @State private var pdf: URL?
     @State private var left: Double?
     @State private var started: Date?
+    @State private var ready = false
 
     var body: some View {
         PaperView(paper: web)
+            .opacity(ready ? 1 : 0)
+            .overlay { if !ready { ProgressView().tint(.black) } }
             .ignoresSafeArea(edges: .bottom)
             .background(Color.white.ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -33,8 +36,10 @@ struct ExamView: View {
                 .padding(.horizontal, 16).padding(.vertical, 6)
             }
             .environment(\.colorScheme, .light)
+            .preferredColorScheme(.light)
             .task {
                 await web.show(exam)
+                withAnimation(.easeOut(duration: 0.2)) { ready = true }
                 pdf = await web.pdf(exam.title)
             }
     }

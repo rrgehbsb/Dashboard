@@ -31,13 +31,13 @@ struct DayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 TopLine(text: IL.longDate(dk))
                 DayHead(dk: dk, reel: reel, motor: motor)
-                TapeRuler(reel: reel, marks: marks, motor: motor).padding(.top, 10)
+                TapeRuler(reel: reel, marks: marks, motor: motor)
                 TapeButtons(reel: reel, motor: motor).padding(.horizontal, Look.side).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(list) { l in LessonRow(lesson: l, minutes: reel.length(of: l.id) / 60, on: app.deck.isOn(reel.key) && app.deck.id == l.id) }
                     asksLine(dk)
+                    ForEach(list) { l in LessonRow(lesson: l, minutes: reel.length(of: l.id) / 60, on: app.deck.isOn(reel.key) && app.deck.id == l.id) }
                 }
-                .padding(.horizontal, Look.side).padding(.top, 26)
+                .padding(.horizontal, Look.side).padding(.top, 20)
                 earlier(dk).padding(.horizontal, Look.side).padding(.top, 34)
             }
             .padding(.bottom, 40)
@@ -53,11 +53,11 @@ struct DayView: View {
         if !hw.isEmpty || !ts.isEmpty {
             Button { asks = true } label: {
                 Text(Self.sentence(hw.map(\.name), ts.map { ($0.name, app.due($0, $0.notes!.tests[0])) }))
-                    .face(.body).foregroundStyle(pal.dim).lineSpacing(2)
+                    .face(.body).foregroundStyle(pal.ink).lineSpacing(2)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             }
-            .buttonStyle(PressRow()).padding(.top, 14).accessibilityHint("Shows them")
+            .buttonStyle(PressRow()).padding(.bottom, 14).accessibilityHint("Shows them")
         }
     }
     static func sentence(_ hw: [String], _ tests: [(String, String)]) -> String {
@@ -133,7 +133,7 @@ private struct DayHead: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(minHeight: 66, alignment: .top).padding(.top, -4)
+            .frame(minHeight: 58, alignment: .top).padding(.top, -4)
         }
         .foregroundStyle(pal.ink)
         .padding(.horizontal, Look.side)

@@ -1,4 +1,5 @@
 import AVFoundation
+import BackgroundTasks
 import SwiftUI
 import UserNotifications
 import WidgetKit
@@ -12,9 +13,9 @@ final class TapeModel: Base, KnowsSchool {
     let tapes = Tapes()
     let deck = Deck()
     var rec: Rec { .shared }
-    /// The recording page is open.
-    var liveOpen = false
     var youOpen = false
+    /// The tape that's on the page you're looking at (the small player hides there).
+    var here: String?
     /// A recording being added (0 to 1).
     private(set) var adding: Double?
     /// Lessons Claude is reading right now.
@@ -37,6 +38,7 @@ final class TapeModel: Base, KnowsSchool {
             return (l.title.isEmpty ? l.name : l.title, l.title.isEmpty ? IL.when(l.dk) : "\(l.name), \(IL.whenMid(l.dk))")
         }
         deck.onHeard = { [weak self] id in self?.tapes.change(id) { $0.heard = true } }
+        deck.onTurn = { [weak self] in if let self { TapeSnap.soon(self) } }
         if demo { Sample.fill(self) }
         Task { await school.load(cls: schoolSettings.cls) }
     }
@@ -54,6 +56,26 @@ final class TapeModel: Base, KnowsSchool {
         await think()
         Live.plan(self)
         TapeSnap.soon(self)
+    }
+
+    /// Woken from outside (Shortcuts, Siri, the lock screen): wait for this phone's copy of the
+    /// timetable, or the very first time for the school's own.
+    func ready() async {
+        guard !demo, let cls = schoolSettings.cls, school.week.isEmpty else { return }
+        Task { await school.load(cls: cls) }
+        for _ in 0..<40 where school.week.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }
+    }
+    /// At night, on its own: finish what's left and let Claude read what it couldn't at school.
+    static let later = "io.github.rrgehbsb.tape.process"
+    func planLater() {
+        guard signedIn, !demo, !rec.running, !tapes.leftovers().isEmpty || (reader == .api && brainTrouble == nil && tapes.list.contains { $0.unread }) else { return }
+        let r = BGProcessingTaskRequest(identifier: Self.later)
+        r.requiresNetworkConnectivity = true
+        try? BGTaskScheduler.shared.submit(r)
+    }
+    func catchUp() async {
+        guard signedIn, !demo else { return }
+        await ready(); await pull(); await pulled(); await flush()
     }
 
     // MARK: school
@@ -107,6 +129,7 @@ final class TapeModel: Base, KnowsSchool {
         return (mine + cal).filter { $0 >= t }.min()
     }
     func lastTest(_ subject: String) -> String? {
+        if demo { return nil }
         let t = IL.today
         let mine = sch("tests").filter { Subjects.name(subject) == subjectName($0["subjectId"]?.string) }.compactMap { $0["testDate"]?.string }
         let cal = school.tests.filter { school.isMine($0, schoolSettings) && School.norm(school.testSubject($0)) == subject }.map(\.date)
@@ -155,7 +178,7 @@ final class TapeModel: Base, KnowsSchool {
     func add(_ url: URL) async {
         let open = url.startAccessingSecurityScopedResource()
         defer { if open { url.stopAccessingSecurityScopedResource() } }
-        guard adding == nil else { return }
+        guard adding == nil, signedIn || demo else { return }
         adding = 0
         defer { adding = nil }
         let made = (try? await AVURLAsset(url: url).load(.creationDate)?.load(.dateValue)) ?? (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
@@ -199,11 +222,11 @@ final class TapeModel: Base, KnowsSchool {
     /// Every lesson of the last two weeks that nobody has read yet.
     private func think() async {
         guard !demo, reader == .api else { await take(); return }
-        for l in tapes.list where l.state == .written && l.notes == nil && l.dk >= IL.add(IL.today, -14) { await think(l.id) }
+        for l in tapes.list where l.unread { await think(l.id) }
         await take()
     }
     private func think(_ id: String) async {
-        guard !demo, reader == .api, brainTrouble == nil, !reading.contains(id), let l = tapes.all[id], l.notes == nil, l.seconds > 240, tapes.lines(id).count > 20 else { return }
+        guard !demo, reader == .api, brainTrouble == nil, !reading.contains(id), let l = tapes.all[id], l.unread, tapes.lines(id).count > 20 else { return }
         reading.insert(id)
         defer { reading.remove(id) }
         await tapes.sync()                       // the words go up first
@@ -342,4 +365,8 @@ final class TapeModel: Base, KnowsSchool {
     func forgetTrouble() { brainTrouble = nil }
 }
 
+extension Lesson {
+    /// Written down, long enough, and Claude hasn't read it yet.
+    @MainActor var unread: Bool { state == .written && notes == nil && !gone && seconds > 240 && dk >= IL.add(IL.today, -14) }
+}
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }

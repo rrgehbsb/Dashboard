@@ -16,6 +16,7 @@ struct TapeFacts: Codable, Equatable {
     var first: Int? = nil     // the next lesson that could be taped (minutes)
     var firstName = ""
     var firstDay = ""
+    var playing = false
     var shift = 0.0
     static let file = "tape"
     static func read() -> TapeFacts? { Box.read(TapeFacts.self, file) }

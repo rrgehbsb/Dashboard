@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Everything you set yourself. Class and groups are the same ones Tick uses.
 struct TapeYouView: View {
@@ -7,6 +8,7 @@ struct TapeYouView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var room: Int64?
     @State private var path: [Page] = []
+    @State private var picking = false
     enum Page: String, Hashable { case cls, groups, itself, subjects, claude }
 
     var body: some View {
@@ -19,6 +21,7 @@ struct TapeYouView: View {
                         NavigationLink(value: Page.itself) { ValueLine(label: "Start by itself", value: "How") }.buttonStyle(PressRow())
                         SwitchLine(label: "Ask me before school", note: "One button on the lock screen, ten minutes before the first lesson.", on: app.offers) { app.setOffers($0) }
                         NavigationLink(value: Page.subjects) { ValueLine(label: "What gets taped", value: taped) }.buttonStyle(PressRow())
+                        Button { picking = true } label: { ValueLine(label: "Add a recording", value: app.adding.map { "\(Int($0 * 100))%" } ?? "") }.buttonStyle(PressRow())
                     }
                     Part(title: "School") {
                         NavigationLink(value: Page.cls) { ValueLine(label: "Class", value: app.classText) }.buttonStyle(PressRow())
@@ -52,6 +55,11 @@ struct TapeYouView: View {
                 case .claude: ClaudePage()
                 }
             }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { r in
+            guard case let .success(u) = r else { return }
+            dismiss()
+            Task { await app.add(u) }
         }
         .task {
             if app.demo, let p = UserDefaults.standard.string(forKey: "you").flatMap(Page.init) { path = [p] }

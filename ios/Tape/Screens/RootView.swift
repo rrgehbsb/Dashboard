@@ -16,7 +16,7 @@ struct RootView: View {
             setup = app.demo ? UserDefaults.standard.bool(forKey: "demoNew") : app.schoolSettings.cls == nil || AVAudioApplication.shared.recordPermission == .undetermined
         }
         .onOpenURL { u in
-            if u.isFileURL { Task { await app.add(u) } }
+            if u.isFileURL { Task { await app.add(u); if u.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: u) } } }
             else if u.host() == "record" { Task { await app.rec.start(day: true, app) } }
             else if u.host() == "stop" { app.rec.stop() }
         }
@@ -47,13 +47,14 @@ struct MainView: View {
         }
         .tint(pal.ink)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(Mini { go($0) })
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let u = app.undo { UndoBar(text: u.text) { withAnimation(Look.quick) { app.runUndo() } }.id(u.id) }
                 else if let p = app.adding { Note(text: "Writing down your recording, \(Int(p * 100))%") }
                 else if let t = app.rec.trouble { Note(text: t).onTapGesture { app.rec.trouble = nil } }
             }
-            .padding(.bottom, 62)
+            .padding(.bottom, app.deck.playing && app.here != app.deck.reel?.key ? 122 : 62)
         }
         .animation(Look.quick, value: app.undo?.id)
         .task { await test() }
@@ -66,6 +67,17 @@ struct MainView: View {
                 .navigationDestination(for: String.self) { LessonView(id: $0) }
                 .navigationDestination(for: Moment.self) { LessonView(id: $0.lesson, from: $0.t) }
                 .navigationDestination(for: SubjectPage.self) { SubjectView(name: $0.name) }
+        }
+    }
+
+    /// The small player takes you to what it's playing.
+    private func go(_ r: Reel) {
+        let p = r.key.split(separator: ":", maxSplits: 1).map(String.init)
+        guard p.count == 2 else { return }
+        switch p[0] {
+        case "subject": spot = .subjects; subPath = .init(); subPath.append(SubjectPage(name: p[1]))
+        case "day": spot = .day; dayPath = .init()
+        default: spot = .day; dayPath = .init(); dayPath.append(p[1])
         }
     }
 
@@ -95,6 +107,40 @@ struct MainView: View {
             let r = d.string(forKey: "open") == "lesson" ? app.reel(l, whole: whole) : app.reel(day: l.dk)
             app.deck.load(r, at: d.double(forKey: "at")); app.deck.play()
         }
+    }
+}
+
+/// Something's playing that isn't on this page: a small player over the bar.
+private struct Mini: ViewModifier {
+    let go: (Reel) -> Void
+    @Environment(TapeModel.self) private var app
+    @State private var held = false // paused right here
+    func body(content: Content) -> some View {
+        let deck = app.deck
+        if #available(iOS 26.1, *) {
+            content
+                .tabViewBottomAccessory(isEnabled: deck.reel != nil && deck.reel?.key != app.here && (deck.playing || held) && !app.rec.running) { player }
+                .onChange(of: app.here) { held = false }
+        } else { content }
+    }
+    private var player: some View {
+        let deck = app.deck
+        return HStack(spacing: 0) {
+            Button { if let r = deck.reel { Buzz.tap(); go(r) } } label: {
+                HStack(spacing: 10) {
+                    Text(deck.id.flatMap { app.tapes.all[$0]?.name } ?? "").face(.body, .medium).lineLimit(1)
+                    Spacer(minLength: 0)
+                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in Text(IL.clock(max(0, (deck.reel?.length ?? 0) - deck.now))).face(.body).monospacedDigit().foregroundStyle(.secondary) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button { Buzz.tap(); held = deck.playing; deck.toggle() } label: {
+                Image(systemName: deck.playing ? "pause.fill" : "play.fill").font(.system(size: 19, weight: .bold)).contentTransition(.symbolEffect(.replace)).frame(width: 52, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(deck.playing ? "Pause" : "Play")
+        }
+        .padding(.leading, 20).padding(.trailing, 4)
     }
 }
 

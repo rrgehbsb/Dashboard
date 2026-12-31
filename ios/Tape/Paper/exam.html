@@ -20,7 +20,8 @@
   p { margin: 0 0 8px; overflow-wrap: anywhere }
   p.part { padding-inline-start: 1.7em; text-indent: -1.7em }
   p.part > b { display: inline-block; width: 1.7em; text-indent: 0; font-weight: 600 }
-  .katex { direction: ltr; unicode-bidi: isolate; font-size: 1.08em }
+  .katex { direction: ltr; unicode-bidi: isolate; font-size: 1.08em; white-space: nowrap; display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; text-indent: 0 }
+  .katex-display .katex { display: block }
   .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: .5em 0 }
   details { margin-top: 6px }
   summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #555; font-weight: 500; -webkit-tap-highlight-color: transparent }
