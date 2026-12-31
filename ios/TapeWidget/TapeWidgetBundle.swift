@@ -74,8 +74,8 @@ struct DayTapeView: View {
 
     private func one(_ f: TapeFacts) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title(f)).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            number(f).font(.system(size: 54, weight: .medium)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.top, -3).padding(.leading, -2)
+            Text(title(f)).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.7)
+            number(f).font(.system(size: 54, weight: .semibold)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.top, -3).padding(.leading, -2)
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 12) {
                 Button(intent: PlayDayIntent()) {

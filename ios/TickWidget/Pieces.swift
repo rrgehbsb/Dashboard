@@ -45,7 +45,7 @@ struct BigNumber: View {
                 } else if let c = s.clock { Text(IL.hhmm(c)).contentTransition(.numericText()) }
             }
         }
-        .font(.system(size: size, weight: .medium)).monospacedDigit().tracking(-size * 0.045)
+        .font(.system(size: size, weight: .semibold)).monospacedDigit().tracking(-size * 0.045)
         .lineLimit(1).minimumScaleFactor(0.45)
         .padding(.leading, -size * 0.045)
     }

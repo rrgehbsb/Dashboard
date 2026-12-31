@@ -191,6 +191,7 @@ struct RulerFace: View {
 struct SidewaysPan: UIGestureRecognizerRepresentable {
     let motor: RulerMotor
     let perUnit: CGFloat
+    var coast = true
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Only { Only() }
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
@@ -202,7 +203,7 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
         switch g.state {
         case .began: motor.grab(); motor.drag(Double(g.translation(in: g.view).x / perUnit))
         case .changed: motor.drag(Double(g.translation(in: g.view).x / perUnit))
-        case .ended: motor.release(Double(g.velocity(in: g.view).x / perUnit))
+        case .ended: motor.release(coast ? Double(g.velocity(in: g.view).x / perUnit) : 0)
         case .cancelled, .failed: motor.release(0)
         default: break
         }
@@ -216,8 +217,9 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 }
 extension View {
-    func rulerDrag(_ m: RulerMotor, perUnit: CGFloat) -> some View {
-        contentShape(Rectangle()).gesture(SidewaysPan(motor: m, perUnit: perUnit))
+    /// `coast`: it runs on a little when you let go. A player or a bar stops exactly at your finger.
+    func rulerDrag(_ m: RulerMotor, perUnit: CGFloat, coast: Bool = true) -> some View {
+        contentShape(Rectangle()).gesture(SidewaysPan(motor: m, perUnit: perUnit, coast: coast))
     }
 }
 

@@ -72,7 +72,7 @@ struct GymView: View {
         let r = held == nil ? app.resting : nil
         ZStack(alignment: .top) {
             if let r { RestHead(next: n, rest: r).transition(.opacity) }
-            else { SetHead(next: n) { sheet = .lift(n.lift.id) }.id(n.lift.id).transition(.opacity) }
+            else { SetHead(next: n) { sheet = .lift(n.lift.id) }.allowsHitTesting(held == nil).id(n.lift.id).transition(.opacity) }
         }
         DoneButton(ticked: held != nil) { tick(n) }.padding(.horizontal, Look.side).padding(.top, 10)
         VStack(alignment: .leading, spacing: 0) {

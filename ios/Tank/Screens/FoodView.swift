@@ -157,7 +157,7 @@ private struct Gauge: View {
                     Capsule().fill(pal.ink).frame(width: max(12, g.size.width * min(1, max(0, motor.value / top))))
                 }
                 .frame(height: 12).frame(maxHeight: .infinity).contentShape(Rectangle())
-                .rulerDrag(motor, perUnit: -max(0.01, g.size.width / top))
+                .rulerDrag(motor, perUnit: -max(0.0001, g.size.width / top), coast: false)
             }
             .frame(height: 44)
             HStack {

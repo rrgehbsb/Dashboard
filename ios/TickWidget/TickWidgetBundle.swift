@@ -38,7 +38,7 @@ struct NowView: View {
             if e.snap == nil { Empty() }
             else if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(e.say?.lead ?? "").font(.system(size: 17, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(e.say?.lead ?? "").font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(2).minimumScaleFactor(0.8)
                     BigNumber(e: e, size: 54).padding(.top, -3)
                     Spacer(minLength: 0)
                     AheadRuler(e: e, gap: 5, names: false).frame(height: 57)
@@ -48,7 +48,7 @@ struct NowView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(e.say?.lead ?? "").font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(e.say?.lead ?? "").font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.8)
                             BigNumber(e: e, size: 54).padding(.top, -3)
                         }
                         .layoutPriority(1)
@@ -77,7 +77,7 @@ struct TodayWidget: Widget {
             Group {
                 if let snap = e.snap {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(e.say?.lead ?? "").font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(e.say?.lead ?? "").font(.system(size: 20, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.8)
                         BigNumber(e: e, size: 84).padding(.top, -8)
                         Text(e.say?.line ?? "").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, -4)
                         AheadRuler(e: e, gap: 5).frame(height: 76).padding(.top, 8)

@@ -63,8 +63,8 @@ private struct FuelView: View {
         let f = e.facts ?? TankFacts()
         HStack(alignment: .top, spacing: 20) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(f.goalKcal == nil ? "Eaten today" : f.left == nil ? "The tank is full" : "Still to eat").font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text((f.left ?? f.kcal).formatted()).font(.system(size: 54, weight: .medium)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).padding(.top, -3).padding(.leading, -2)
+                Text(f.goalKcal == nil ? "Eaten today" : f.left == nil ? "The tank is full" : "Still to eat").font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.7)
+                Text((f.left ?? f.kcal).formatted()).font(.system(size: 54, weight: .semibold)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).padding(.top, -3).padding(.leading, -2)
                 Text(protein(f)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 SmallGauge(f: f).frame(height: 34).padding(.trailing, family == .systemSmall ? -6 : 0)
@@ -76,7 +76,7 @@ private struct FuelView: View {
                     ForEach(f.quick) { q in
                         Button(intent: EatAgainIntent(q.id)) {
                             HStack(spacing: 10) {
-                                Capsule().fill(.white).frame(width: 12, height: 2.4)
+                                Circle().fill(.white.opacity(0.16)).overlay { Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1) }.frame(width: 19, height: 19)
                                 Text(q.name).font(.system(size: 15, weight: .medium)).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                             }
@@ -112,14 +112,14 @@ private struct GymSmall: View {
             if let f = e.facts, f.gym {
                 let today = IL.dk(e.date.addingTimeInterval(f.shift))
                 if f.trained == today {
-                    Text(f.workout).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                    Text("Done").font(.system(size: 46, weight: .medium)).tracking(-2).padding(.leading, -2)
+                    Text(f.workout).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+                    Text("Done").font(.system(size: 46, weight: .semibold)).tracking(-2).padding(.leading, -2)
                     Spacer(minLength: 0)
                     TickMarkStill().frame(width: 40, height: 40)
                 } else {
-                    Text(f.lift).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(f.lift).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(f.big).font(.system(size: 54, weight: .medium)).monospacedDigit().tracking(-2.4)
+                        Text(f.big).font(.system(size: 54, weight: .semibold)).monospacedDigit().tracking(-2.4)
                         Text(f.unit).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.46))
                     }
                     .lineLimit(1).minimumScaleFactor(0.5).padding(.top, -3).padding(.leading, -2)
@@ -139,7 +139,13 @@ private struct GymSmall: View {
     }
 }
 private struct TickMarkStill: View {
-    var body: some View { CheckShape().stroke(.white, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)) }
+    var body: some View {
+        ZStack {
+            Circle().fill(.white)
+            CheckShape().stroke(.black, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).padding(1).blendMode(.destinationOut)
+        }
+        .compositingGroup()
+    }
 }
 
 /// The round one on the lock screen: how full you are. Tap it to add food.

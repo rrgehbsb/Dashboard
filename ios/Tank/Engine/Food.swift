@@ -123,7 +123,7 @@ extension TankModel {
         withAnimation(Look.spring) { put(dk) { $0.append(contentsOf: items) } }
         Buzz.done()
         let one = items.count == 1 ? items[0]["name"]?.string : nil
-        offerUndo(one.map { "Added \($0)" } ?? "Added \(items.count) things") { [weak self] in self?.delete(ids, dk, undo: false) }
+        offerUndo(one.map { "Added \($0.hasPrefix("About ") ? "a" + $0.dropFirst() : $0)" } ?? "Added \(items.count) things") { [weak self] in self?.delete(ids, dk, undo: false) }
     }
     private static func nice(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 

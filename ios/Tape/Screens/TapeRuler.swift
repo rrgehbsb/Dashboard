@@ -89,7 +89,7 @@ struct PlayBar: View {
                 Capsule().fill(pal.ink).frame(width: max(8, g.size.width * k), height: 8)
             }
             .frame(maxHeight: .infinity).contentShape(Rectangle())
-            .rulerDrag(motor, perUnit: -max(0.01, g.size.width / max(1, length)))
+            .rulerDrag(motor, perUnit: -max(0.0001, g.size.width / max(1, length)), coast: false)
         }
         .frame(height: 44).padding(.horizontal, Look.side)
     }
