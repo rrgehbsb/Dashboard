@@ -9,6 +9,7 @@ struct TapeYouView: View {
     @State private var room: Int64?
     @State private var path: [Page] = []
     @State private var picking = false
+    @State private var money: (used: Double, limit: Double)?
     enum Page: String, Hashable { case cls, groups, itself, subjects, claude }
 
     var body: some View {
@@ -29,6 +30,7 @@ struct TapeYouView: View {
                     }
                     Part(title: "Claude") {
                         SwitchLine(label: "Read every lesson for me", note: "Finds homework, tests and key points. Only the words are sent, never the sound.", on: app.reader == .api) { app.setReader($0 ? .api : .mine) }
+                        if app.reader == .api, let m = money { ValueLine(label: "Money used", value: String(format: "$%.2f of $%.0f", m.used, m.limit)) }
                         NavigationLink(value: Page.claude) { ValueLine(label: "Let my own Claude read them", value: "How") }.buttonStyle(PressRow())
                         if let t = app.brainTrouble { Text(t).face(.small).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true) }
                     }
@@ -64,7 +66,9 @@ struct TapeYouView: View {
         .task {
             if app.demo, let p = UserDefaults.standard.string(forKey: "you").flatMap(Page.init) { path = [p] }
             room = app.demo ? 1_240_000_000 : await app.tapes.room()
+            async let m = app.demo ? (0.42, 5) : Brain.spent(app.supa)
             await app.school.loadClasses()
+            money = await m
         }
     }
     private var taped: String {
@@ -123,8 +127,9 @@ private struct ClaudePage: View {
                     Buzz.done(); withAnimation(Look.quick) { copied = true }
                 }
                 .buttonStyle(MainButton())
-                step("In Claude, open Settings, Connectors, Add custom connector, and paste it. Call it Tape.")
+                step("In Claude on the web, open Settings, Connectors, Add custom connector. Paste it, call it Tape and choose No sign-in.")
                 step("Ask it anything about your lessons.")
+                step("Want them written up every day? Make a scheduled task in Claude that says: “Write up my new lessons in Tape.”")
                 Text("Whoever has the link can read your lessons, so don’t send it to anyone. A new link switches the old one off.").face(.body).foregroundStyle(pal.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 Button("Make a new link") { app.newClaudeLink(); withAnimation(Look.quick) { copied = false } }.face(.body).foregroundStyle(pal.dim).frame(minHeight: 48)
             }

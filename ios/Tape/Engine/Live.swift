@@ -30,6 +30,7 @@ enum Live {
     /// Ten minutes before school the lock screen offers to tape the day: one tap, nothing to open.
     static func plan(_ m: TapeModel) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        if !Rec.shared.running { end() }        // left over from a tape that was cut off (the phone died, the app was closed)
         let set = Activity<TapeAttributes>.activities.filter { $0.content.state.mode == .ready }
         guard m.offers, !Rec.shared.running else { set.forEach { a in Task { await a.end(nil, dismissalPolicy: .immediate) } }; return }
         var want: [String: Slot] = [:]

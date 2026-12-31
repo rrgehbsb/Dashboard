@@ -7,9 +7,17 @@ import Security
 /// of them. Because they share it, a refresh always starts from the newest copy in the keychain.
 @MainActor
 final class Supa {
-    static let base = URL(string: "https://mtuoqwbrujxutofhyahb.supabase.co")!
+    nonisolated static let base = pretend ?? URL(string: "https://mtuoqwbrujxutofhyahb.supabase.co")!
     static let key = "sb_publishable_tYgBycEksvhfB-2sBenWHA_dLTeVO9F"
-    nonisolated static let site = URL(string: "https://y-tdashh1-black.vercel.app")!
+    nonisolated static let site = pretend ?? URL(string: "https://y-tdashh1-black.vercel.app")!
+    /// Test builds can talk to the pretend server on the Mac instead (tools/pretend.js): -server http://localhost:5190
+    nonisolated static let pretend: URL? = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "server").flatMap { URL(string: $0) }
+        #else
+        return nil
+        #endif
+    }()
 
     struct Session: Codable {
         var access: String

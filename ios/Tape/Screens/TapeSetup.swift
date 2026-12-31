@@ -22,8 +22,8 @@ struct TapeSetup: View {
                         Group {
                             switch step {
                             case .cls:
-                                if waiting { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) } else { ClassGrid(app: app) { wait($0) } }
-                                Button("I’m not at this school") { go(.mic) }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56)
+                                ClassGrid(app: app) { wait($0) }.allowsHitTesting(!waiting)
+                                if waiting { ProgressView().tint(pal.dim).frame(minHeight: 56) } else { Button("I’m not at this school") { go(.mic) }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56) }
                             case .groups: GroupTicks(app: app)
                             case .mic:
                                 Demo().frame(height: 150).padding(.horizontal, -Look.side).padding(.top, 6)
@@ -67,8 +67,8 @@ struct TapeSetup: View {
                 if app.school.cls == id, app.school.fetchedAt != nil || app.school.failed { break }
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
-            waiting = false
             go(app.school.groupSubjects.isEmpty ? .mic : .groups)
+            waiting = false
         }
     }
     private func allow() {

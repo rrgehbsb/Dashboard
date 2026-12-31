@@ -232,7 +232,8 @@ final class TapeModel: Base, KnowsSchool {
         await tapes.sync()                       // the words go up first
         await row(Tapes.area(l.dk))?.flush()
         do {
-            let r = try await Brain.read(id, dk: l.dk, supa)
+            let a = nextLesson(l.subject, after: l.dk), b = a.flatMap { nextLesson(l.subject, after: $0) }
+            let r = try await Brain.read(id, dk: l.dk, next: [a, b].compactMap { $0 }, supa)
             tapes.change(id) { $0.notes = r.notes; if !r.cut.isEmpty { $0.cut = r.cut } }
             await take()
         } catch let e as Brain.Trouble { if e.stop { brainTrouble = e.text } }

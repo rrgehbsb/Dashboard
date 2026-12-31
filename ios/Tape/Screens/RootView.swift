@@ -93,7 +93,7 @@ struct MainView: View {
 
     /// Launch arguments for testing: -open lesson|subject, -play YES, -startDay YES
     private func test() async {
-        guard app.demo else { return }
+        guard app.demo || Supa.pretend != nil else { return }
         let d = UserDefaults.standard
         try? await Task.sleep(nanoseconds: 600_000_000)
         if d.bool(forKey: "startDay") { await app.rec.start(day: true, app) }

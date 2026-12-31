@@ -4,8 +4,9 @@ import Foundation
 enum Brain {
     struct Trouble: Error { let text: String; let stop: Bool }
 
-    static func read(_ id: String, dk: String, _ supa: Supa) async throws -> (notes: Notes, cut: [[Int]]) {
-        let j = try await ask(["do": "notes", "id": .str(id), "dk": .str(dk)], supa, 150)
+    /// `next`: the days you have this subject again, so "for next lesson" becomes a date.
+    static func read(_ id: String, dk: String, next: [String], _ supa: Supa) async throws -> (notes: Notes, cut: [[Int]]) {
+        let j = try await ask(["do": "notes", "id": .str(id), "dk": .str(dk), "next": .arr(next.map { .str($0) })], supa, 150)
         guard let n = j["notes"], var notes = try? JSONDecoder().decode(Notes.self, from: n.data) else { throw Trouble(text: "Claude’s answer didn’t arrive whole.", stop: false) }
         notes.at = await Base.ms
         let cut = (j["cut"]?.array ?? []).compactMap { p -> [Int]? in
@@ -20,6 +21,12 @@ enum Brain {
         return x
     }
 
+    /// How much of the money is used, in dollars (nothing when Claude isn't switched on for this account).
+    static func spent(_ supa: Supa) async -> (used: Double, limit: Double)? {
+        guard let j = try? await ask(["do": "spent"], supa, 15), j["may"]?.bool == true, let a = j["spent"]?.double, let b = j["limit"]?.double else { return nil }
+        return (a, b)
+    }
+
     private static func ask(_ body: [String: JSON], _ supa: Supa, _ wait: Double) async throws -> JSON {
         var r = URLRequest(url: Supa.site.appendingPathComponent("api/tape"))
         r.httpMethod = "POST"
@@ -31,8 +38,8 @@ enum Brain {
         let j = JSON.parse(d) ?? .null
         guard (resp as? HTTPURLResponse)?.statusCode == 200, j["ok"]?.bool == true else {
             switch j["why"]?.string {
-            case "allowed": throw Trouble(text: "Claude isn’t switched on for this account.", stop: true)
-            case "budget": throw Trouble(text: "This month’s money for Claude is used up.", stop: true)
+            case "allowed": throw Trouble(text: "Claude isn’t switched on for this account. Your own Claude can read your lessons.", stop: true)
+            case "budget": throw Trouble(text: "The money for Claude is used up. Your own Claude can still read your lessons.", stop: true)
             default: throw Trouble(text: j["error"]?.string ?? "Claude couldn’t be reached.", stop: false)
             }
         }
