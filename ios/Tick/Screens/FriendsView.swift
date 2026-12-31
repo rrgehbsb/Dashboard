@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The same ruler, but the marks are trains and the words above them are your friends.
+/// Which train you're on and who's on it, then your friends one by one.
 struct FriendsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
     @State private var motor = RulerMotor(0, in: 0...1560, step: 1, bigStep: 60)
-    @State private var set = ""            // which ride the ruler is showing
+    @State private var set = ""            // which ride is showing
     @State private var adding = false
     @State private var person: Friends.Person? = nil
 
@@ -86,7 +86,7 @@ struct FriendsView: View {
         let way = mine.ways.first { $0.train.dep == t }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(isMine ? r.lead : "Train").face(.title).frame(maxWidth: .infinity, alignment: .leading)
+                Text(isMine ? r.lead : "Train").face(.lead, .medium).foregroundStyle(pal.dim).frame(maxWidth: .infinity, alignment: .leading)
                 if !app.friends.people.isEmpty, isMine || way != nil {
                     Button { tap(r, mine, way, isMine: isMine, sure: sure) } label: {
                         Text(sure ? "I’m on it" : isMine ? "I’ll be on it" : "Join").face(.body, .semibold)
@@ -98,31 +98,36 @@ struct FriendsView: View {
             }
             .frame(minHeight: 46)
             .padding(.horizontal, Look.side)
-            Text(IL.hhmm(t)).face(.number(min(150, (UIScreen.main.bounds.width - 2 * Look.side) / 2.66)))
+            Text(IL.hhmm(t)).face(.number(108), .semibold)
                 .contentTransition(.numericText()).animation(.snappy(duration: 0.2), value: t)
-                .padding(.top, -14).padding(.leading, Look.side - 6)
+                .padding(.vertical, -6).padding(.leading, Look.side - 5)
             Text(who(t, r, isMine: isMine, way: way, mine: mine)).face(.body).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 44, alignment: .topLeading).padding(.horizontal, Look.side).padding(.top, -4)
-            RulerFace(value: motor.value, perUnit: 4.6, step: 1, range: 0...1560, height: 118, base: 74, handHeight: 52,
-                      mark: { u in all.contains(Int(u)) ? Mark(height: 38, opacity: 1, width: 3) : Mark(height: Int(u) % 5 == 0 ? 12 : 6, opacity: Int(u) % 5 == 0 ? 0.4 : 0.2, width: 1.5) },
-                      label: { u in all.contains(Int(u)) ? IL.hhmm(Int(u)) : nil },
-                      extra: { ctx, size, x in names(&ctx, size, x, r, all) })
-                .rulerDrag(motor, perUnit: 4.6)
+                .frame(minHeight: 44, alignment: .topLeading).padding(.horizontal, Look.side)
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(all.filter { $0 == t || r.dk != IL.today || $0 >= IL.nowMin }, id: \.self) { u in
+                        let l = on(u, r).map(\.display)
+                        Button { Buzz.tap(); withAnimation(Look.quick) { motor.place(Double(u)) } } label: {
+                            VStack(spacing: 1) {
+                                Text(IL.hhmm(u)).face(.body, .semibold).monospacedDigit()
+                                if !l.isEmpty { Text(l.count > 2 ? "\(l[0]) and \(l.count - 1) more" : l.joined(separator: ", ")).face(.small) }
+                            }
+                            .foregroundStyle(u == t ? pal.bg : pal.ink)
+                            .padding(.horizontal, 20).frame(height: 64)
+                            .background(pal.ink.opacity(u == t ? 1 : 0.13), in: .capsule)
+                        }
+                        .buttonStyle(PressRow())
+                    }
+                }
+                .padding(.horizontal, Look.side)
+            }
+            .scrollIndicators(.hidden).padding(.top, 10).padding(.bottom, 14)
                 .accessibilityElement().accessibilityLabel("Trains").accessibilityValue("\(IL.hhmm(t)). \(who(t, r, isMine: isMine, way: way, mine: mine))")
                 .accessibilityAdjustableAction { d in
                     if let i = all.firstIndex(of: t) { motor.glide(to: Double(all[min(max(0, i + (d == .increment ? 1 : -1)), all.count - 1)])) }
                 }
         }
         .padding(.top, 26)
-    }
-    private func names(_ ctx: inout GraphicsContext, _ size: CGSize, _ x: (Double) -> CGFloat, _ r: Ride, _ all: [Int]) {
-        for t in all {
-            let l = on(t, r).map(\.display)
-            guard !l.isEmpty else { continue }
-            let px = x(Double(t)), txt = l.count > 2 ? "\(l[0]) and \(l.count - 1) more" : l.joined(separator: ", ")
-            let past = 11 * max(0, 1 - abs(px - Look.side) / 24) // steps aside for the hand
-            ctx.draw(Text(txt).font(.system(size: 15, weight: .medium)).foregroundStyle(pal.ink), at: CGPoint(x: px - 1 + past, y: 24), anchor: .leading)
-        }
     }
     private func who(_ t: Int, _ r: Ride, isMine: Bool, way: Way?, mine: TripPlan) -> String {
         let l = on(t, r), n = l.map(\.display)
@@ -150,12 +155,17 @@ struct FriendsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(app.friends.people) { p in
                 let s = app.friends.status(p, dk: r.dk, dir: r.dir)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p.display).face(.body).foregroundStyle(pal.faint)
-                    Text(s.text).face(.lead, s.live ? .semibold : .regular).foregroundStyle(s.live ? pal.ink : pal.dim).fixedSize(horizontal: false, vertical: true)
-                    if !s.note.isEmpty { Text(s.note).face(.small).foregroundStyle(pal.faint) }
+                HStack(spacing: 14) {
+                    // white: really there now; grey: only their plan
+                    Text(String(p.display.prefix(1)).uppercased()).face(.lead, .semibold).foregroundStyle(s.live ? pal.bg : pal.ink)
+                        .frame(width: 52, height: 52).background(pal.ink.opacity(s.live ? 1 : 0.13), in: .circle)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.display).face(.body, .semibold)
+                        Text(s.text).face(.body).foregroundStyle(s.live ? pal.ink : pal.dim).fixedSize(horizontal: false, vertical: true)
+                        if !s.note.isEmpty { Text(s.note).face(.small).foregroundStyle(pal.faint) }
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 9).contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .contextMenu {
                     Text("@" + p.username)
