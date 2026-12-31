@@ -26,21 +26,25 @@ enum Look {
     static let side: CGFloat = 24            // left and right edge of every screen
     static let spring = Animation.spring(duration: 0.42, bounce: 0.18)
     static let quick = Animation.spring(duration: 0.26, bounce: 0.1)
+    static let sizes = DynamicTypeSize.medium...DynamicTypeSize.accessibility1   // how far the phone's text size may stretch us
 }
 
-/// Five sizes, that's all: number, title, lead, body, small.
+/// Five sizes, that's all: number, title, lead, body, small. They follow the text size set on the phone
+/// (big numbers stay as they are, they're already big).
 enum Face { case number(CGFloat), title, lead, body, small }
 
 private struct FaceStyle: ViewModifier {
     let face: Face
     let weight: Font.Weight?
+    @ScaledMetric(relativeTo: .body) private var k: CGFloat = 100
+    @ScaledMetric(relativeTo: .largeTitle) private var big: CGFloat = 100
     func body(content: Content) -> some View {
         switch face {
         case .number(let s): content.font(.system(size: s, weight: weight ?? .medium).monospacedDigit()).tracking(-s * 0.045)
-        case .title: content.font(.system(size: 34, weight: weight ?? .semibold)).tracking(-0.7)
-        case .lead: content.font(.system(size: 22, weight: weight ?? .medium)).tracking(-0.25)
-        case .body: content.font(.system(size: 17, weight: weight ?? .regular))
-        case .small: content.font(.system(size: 15, weight: weight ?? .regular))
+        case .title: content.font(.system(size: 34 * big / 100, weight: weight ?? .semibold)).tracking(-0.7)
+        case .lead: content.font(.system(size: 22 * k / 100, weight: weight ?? .medium)).tracking(-0.25)
+        case .body: content.font(.system(size: 17 * k / 100, weight: weight ?? .regular))
+        case .small: content.font(.system(size: 15 * k / 100, weight: weight ?? .regular))
         }
     }
 }

@@ -58,7 +58,7 @@ struct YouView: View {
                             if v { Task { await Trips.askPermission() } }
                             app.refreshTrips()
                         }
-                        SwitchLine(label: "White", on: app.light) { app.light = $0 }
+                        SwitchLine(label: "White look", on: app.light) { app.light = $0 }
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         Button("Sign out") { dismiss(); app.signOut() }.face(.body).foregroundStyle(pal.dim).frame(minHeight: 48)

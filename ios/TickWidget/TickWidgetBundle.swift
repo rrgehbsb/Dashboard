@@ -145,17 +145,29 @@ struct LockDial: View {
                     ctx.stroke(p, with: .color(.white.opacity(on ? 1 : 0.3)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
                 }
             }
-            VStack(spacing: -1) {
+            VStack(spacing: 0) {
                 if let s = e.say {
-                    Text(word(s)).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).opacity(0.75)
-                    Text(IL.hhmm(s.target.map { Int($0 / 60) } ?? s.clock ?? 0)).font(.system(size: 16, weight: .semibold)).monospacedDigit().tracking(-0.4)
+                    if let i = sign(s.lead) { Image(systemName: i).font(.system(size: 11, weight: .semibold)).frame(height: 13) }
+                    Text(clock(s)).font(.system(size: 15, weight: .semibold)).monospacedDigit().tracking(-0.5).lineLimit(1).fixedSize()
                 }
             }
-            .padding(.horizontal, 9)
         }
         .widgetAccentable()
+        .accessibilityElement().accessibilityLabel(e.say.map { "\($0.lead) \(clock($0))" } ?? "Tick")
     }
-    private func word(_ s: TickSnap.Say) -> String { s.lead.contains("eave") ? "Leave" : s.lead.components(separatedBy: " ").first ?? "" }
+    /// 6:39, without the zero: there's little room inside the ring.
+    private func clock(_ s: TickSnap.Say) -> String {
+        let t = IL.hhmm(s.target.map { Int($0 / 60) } ?? s.clock ?? 0)
+        return t.hasPrefix("0") ? String(t.dropFirst()) : t
+    }
+    private func sign(_ lead: String) -> String? {
+        if lead.contains("eave") { return "figure.walk" }
+        if lead.hasPrefix("Bus") { return "bus.fill" }
+        if lead.contains("rain") { return "tram.fill" }
+        if lead.contains("leep") { return "moon.fill" }
+        if lead.contains("chool") || lead.hasPrefix("Out") { return "graduationcap.fill" }
+        return nil
+    }
 }
 
 struct LockLines: View {
@@ -166,12 +178,22 @@ struct LockLines: View {
                 Text(e.say?.lead ?? "Open Tick").font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 BigNumber(e: e, size: 20).padding(.leading, 2)
             }
-            Text(e.say?.line ?? "").font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75).opacity(0.75)
+            // as many whole sentences as fit, never a cut one
+            ViewThatFits(in: .horizontal) {
+                ForEach(whole(e.say?.line ?? ""), id: \.self) { Text($0).lineLimit(1).fixedSize() }
+                Color.clear.frame(height: 1)
+            }
+            .font(.system(size: 13, weight: .medium)).opacity(0.75)
             Spacer(minLength: 2)
             AheadRuler(e: e, gap: 4, names: false, hours: false, tall: 16).frame(height: 22)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetAccentable()
+    }
+    private func whole(_ line: String) -> [String] {
+        let parts = line.components(separatedBy: ". ").map { $0.hasSuffix(".") ? $0 : $0 + "." }
+        guard line.count > 1 else { return [] }
+        return (1...parts.count).reversed().map { parts.prefix($0).joined(separator: " ") }
     }
 }
 

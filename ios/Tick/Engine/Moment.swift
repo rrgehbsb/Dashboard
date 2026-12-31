@@ -135,13 +135,13 @@ enum Moments {
         if let t = legs.first(where: { $0.kind != .walk && $0.at * 60 <= Int(sec) && Int(sec) < $0.end * 60 }) {
             return Moment(lead: t.kind == .train ? "Off the train in" : "Off \(lowFirst(t.name)) in", count: left(t.end), line: "Then a \(w.arrive - t.end) min walk. \(cap(there)).", trip: tp.dir)
         }
-        return Moment(lead: to ? "School in" : "Home in", count: left(w.arrive), line: to ? firstLesson(app, dk) : "", trip: tp.dir)
+        return Moment(lead: to ? "School in" : "Home in", count: left(w.arrive), line: to ? firstLesson(app, dk, now) : "", trip: tp.dir)
     }
 
     private static func school(_ app: AppModel, _ plan: DayPlan, _ b: DayPlan.Block, _ sec: Double) -> Moment {
         let now = Int(sec / 60), left = { (m: Int) -> Double in Double(m * 60) - sec }
         let real = lessons(app, plan.dk)
-        if now < b.start { return Moment(lead: "School in", count: left(b.start), line: firstLesson(app, plan.dk)) }
+        if now < b.start { return Moment(lead: "School in", count: left(b.start), line: firstLesson(app, plan.dk, now)) }
         let out = "Out at \(IL.hhmm(b.end))."
         if let i = real.firstIndex(where: { $0.start <= now && now < $0.end }) {
             // double lessons count as one
@@ -203,8 +203,9 @@ enum Moments {
             return Lesson(start: s, end: e, name: seen.sorted().prefix(2).enumerated().map { $0 == 0 ? $1 : lowFirst($1) }.joined(separator: " or "), changed: p.status == "changed" || p.status == "added")
         }
     }
-    private static func firstLesson(_ app: AppModel, _ dk: String) -> String {
+    private static func firstLesson(_ app: AppModel, _ dk: String, _ now: Int) -> String {
         guard let f = lessons(app, dk).first else { return "" }
+        if now >= f.start { return "\(f.name) started at \(IL.hhmm(f.start))." }
         return "\(f.name) first, at \(IL.hhmm(f.start))."
     }
     static func busLine(_ w: Way) -> String {

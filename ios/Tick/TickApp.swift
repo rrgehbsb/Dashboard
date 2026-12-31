@@ -26,6 +26,7 @@ struct TickApp: App {
             RootView()
                 .environment(app)
                 .environment(\.pal, app.light ? .light : .dark)
+                .dynamicTypeSize(Look.sizes)
                 .preferredColorScheme(app.light ? .light : .dark)
                 .tint(app.light ? .black : .white)
         }

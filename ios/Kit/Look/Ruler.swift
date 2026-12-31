@@ -132,6 +132,7 @@ struct RulerFace: View {
     var base: CGFloat = 44                   // marks stand on this line (from the top)
     var hand: Bool = true
     var handHeight: CGFloat = 58
+    var handColor: Color = Palette.now
     var mark: (Double) -> Mark
     var label: (Double) -> String? = { _ in nil }
     var extra: ((inout GraphicsContext, CGSize, (Double) -> CGFloat) -> Void)? = nil
@@ -155,7 +156,7 @@ struct RulerFace: View {
             extra?(&ctx, size, x)
             if hand {
                 let r = CGRect(x: handX - 1.5, y: base - handHeight, width: 3, height: handHeight + 8)
-                ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(Palette.now))
+                ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(handColor))
             }
         }
         .frame(height: height)
@@ -223,7 +224,8 @@ struct RulerField: View {
             if let note { Text(note).face(.small).foregroundStyle(pal.faint).fixedSize(horizontal: false, vertical: true) }
             GeometryReader { g in
                 RulerFace(value: motor.value, perUnit: gap / CGFloat(step), step: Double(step), range: Double(range.lowerBound)...Double(range.upperBound),
-                          handX: g.size.width / 2, height: 46, base: 34, handHeight: 28,
+                          handX: g.size.width / 2, height: 46, base: 34,
+                          handHeight: 28, handColor: motor.moving ? Palette.now : pal.ink, // orange only while you turn it
                           mark: { u in Mark(height: Int(u) % big == 0 ? 20 : 11, opacity: Int(u) % big == 0 ? 0.75 : 0.35) })
                     .rulerDrag(motor, perUnit: gap / CGFloat(step))
             }

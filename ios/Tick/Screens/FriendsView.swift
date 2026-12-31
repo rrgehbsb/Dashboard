@@ -120,7 +120,8 @@ struct FriendsView: View {
             let l = on(t, r).map(\.display)
             guard !l.isEmpty else { continue }
             let px = x(Double(t)), txt = l.count > 2 ? "\(l[0]) and \(l.count - 1) more" : l.joined(separator: ", ")
-            ctx.draw(Text(txt).font(.system(size: 15, weight: .medium)).foregroundStyle(pal.ink), at: CGPoint(x: px - 1, y: 24), anchor: .leading)
+            let past = 11 * max(0, 1 - abs(px - Look.side) / 24) // steps aside for the hand
+            ctx.draw(Text(txt).font(.system(size: 15, weight: .medium)).foregroundStyle(pal.ink), at: CGPoint(x: px - 1 + past, y: 24), anchor: .leading)
         }
     }
     private func who(_ t: Int, _ r: Ride, isMine: Bool, way: Way?, mine: TripPlan) -> String {

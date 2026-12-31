@@ -65,6 +65,7 @@ extension View {
     func sheetLook(_ pal: Palette, _ app: AppModel) -> some View {
         environment(app).environment(\.pal, pal)
             .foregroundStyle(pal.ink)
+            .dynamicTypeSize(Look.sizes)
             .presentationDragIndicator(.visible)
             .presentationBackground(pal == .dark ? Color(white: 0.055) : pal.bg)
             .preferredColorScheme(pal == .dark ? .dark : .light)
