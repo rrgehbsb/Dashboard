@@ -1,37 +1,19 @@
 import SwiftUI
 import WidgetKit
 
-/// Marks along a line, for the live rulers on the lock screen (they fill up by themselves:
-/// it's the system's own progress bar seen through the marks).
-struct MarksShape: Shape {
-    var gap: CGFloat = 8
-    var width: CGFloat = 2
-    var tallEvery = 6
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        var i = 0
-        var x = r.minX
-        while x <= r.maxX - width {
-            let h = i % tallEvery == 0 ? r.height : r.height * 0.55
-            p.addRoundedRect(in: CGRect(x: x, y: r.maxY - h, width: width, height: h), cornerSize: CGSize(width: width / 2, height: width / 2))
-            x += gap; i += 1
-        }
-        return p
-    }
-}
-
+/// A plain bar on the lock screen that fills up by itself (the system's own progress bar, made thicker).
 struct LiveRuler: View {
     let from: Date
     let to: Date
-    var height: CGFloat = 18
+    var height: CGFloat = 8
     var body: some View {
         ZStack {
-            MarksShape().fill(.white.opacity(0.24))
+            Capsule().fill(.white.opacity(0.18))
             ProgressView(timerInterval: from...max(to, from.addingTimeInterval(1)), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                 .progressViewStyle(.linear).tint(.white)
                 .scaleEffect(x: 1, y: 12)
                 .frame(height: height)
-                .mask(MarksShape())
+                .mask(Capsule())
         }
         .frame(height: height)
     }

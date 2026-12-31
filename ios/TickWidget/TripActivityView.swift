@@ -36,7 +36,7 @@ struct TripLiveActivity: Widget {
             } minimal: {
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold))
             }
-            .keylineTint(.orange)
+            .keylineTint(.white)
         }
     }
 }

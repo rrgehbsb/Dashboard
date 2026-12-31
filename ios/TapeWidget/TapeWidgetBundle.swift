@@ -83,14 +83,7 @@ struct DayTapeView: View {
                         .frame(width: 48, height: 48).background(.white, in: .circle)
                 }
                 .buttonStyle(.plain).accessibilityLabel(f.playing ? "Pause" : "Play")
-                Canvas { ctx, size in
-                    let gap: CGFloat = 6, n = Int((size.width + 14) / gap)
-                    for i in 0..<n {
-                        let v = f.marks.isEmpty ? 0.4 : f.marks[min(f.marks.count - 1, i * f.marks.count / max(1, n))], h = max(4, CGFloat(v) * size.height)
-                        ctx.fill(Path(roundedRect: CGRect(x: CGFloat(i) * gap, y: size.height - h, width: 2.5, height: h), cornerRadius: 1.25), with: .color(.white.opacity(0.9)))
-                    }
-                }
-                .frame(height: 40).padding(.trailing, family == .systemSmall ? -16 : 0)
+                Spacer(minLength: 0)
             }
         }
         .foregroundStyle(.white)
@@ -154,7 +147,7 @@ struct TapeLiveActivity: Widget {
             } compactTrailing: {
                 v.number.font(.system(size: 15, weight: .semibold)).monospacedDigit().frame(width: 46).multilineTextAlignment(.trailing)
             } minimal: { Image(systemName: "waveform").font(.system(size: 13, weight: .semibold)) }
-            .keylineTint(.orange)
+            .keylineTint(.white)
         }
     }
 }

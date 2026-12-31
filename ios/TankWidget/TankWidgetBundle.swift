@@ -28,24 +28,21 @@ struct TankProvider: TimelineProvider {
     private func now() -> TankFacts? { TankFacts.read().map { $0.on(IL.dk(Date().addingTimeInterval($0.shift))) } }
 }
 
-/// The gauge drawn small: what's left of the tank is to the right of the hand.
+/// How full the tank is, as one plain bar.
 private struct SmallGauge: View {
     let f: TankFacts
     var tall: CGFloat = 34
     var body: some View {
-        Canvas { ctx, size in
-            let goal = Double(f.goalKcal ?? 2500), gap: CGFloat = 6, unit = goal / Double(max(8, (size.width - 6) / gap)) // one mark
-            func bar(_ x: CGFloat, _ h: CGFloat, _ o: Double, _ w: CGFloat = 2, _ c: Color = .white) {
-                ctx.fill(Path(roundedRect: CGRect(x: x - w / 2, y: size.height - h, width: w, height: h), cornerRadius: w / 2), with: .color(c.opacity(o)))
+        let k = min(1, max(0, Double(f.kcal) / Double(max(1, f.goalKcal ?? 2500))))
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.18))
+                    Capsule().fill(.white).frame(width: max(10, g.size.width * k))
+                }
             }
-            let done = f.goalKcal != nil && f.left == nil
-            var u = 0.0, i = 0
-            while u <= goal + unit * 0.5 {
-                let x = 2 + CGFloat(u / unit) * gap, past = Double(f.kcal) > u + unit * 0.4
-                bar(x, tall * (i % 5 == 0 ? 0.62 : 0.34), past && !done ? 0.24 : 0.9)
-                u += unit; i += 1
-            }
-            if !done { bar(2 + CGFloat(min(goal, Double(f.kcal)) / unit) * gap, tall, 1, 3, .orange) }
+            .frame(height: 10)
         }
     }
 }
@@ -202,7 +199,7 @@ struct TankLiveActivity: Widget {
                 }
                 .font(.system(size: 15, weight: .semibold)).monospacedDigit().multilineTextAlignment(.trailing)
             } minimal: { Image(systemName: "dumbbell.fill").font(.system(size: 12, weight: .semibold)) }
-            .keylineTint(.orange)
+            .keylineTint(.white)
         }
     }
 }

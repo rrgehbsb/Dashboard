@@ -75,7 +75,7 @@ struct AheadRuler: View {
                 while j < line.count, line[j] == line[i] { j += 1 }
                 let a = max(0, x(Double(i * 5))), b = min(size.width, x(Double(j * 5)) - 1.5)
                 if l != .free, l != .hour, l != .sleep, b > a {
-                    ctx.fill(Path(roundedRect: CGRect(x: a, y: base - thick, width: b - a, height: thick), cornerRadius: min(4, thick / 2)), with: .color(.white.opacity(l.opacity)))
+                    ctx.fill(Path(roundedRect: CGRect(x: a, y: base - thick, width: b - a, height: thick), cornerRadius: min(4, thick / 2)), with: .color(.white.opacity(l == .school ? 1 : l == .trip ? 0.32 : l == .rest ? 0.45 : 0.6)))
                 }
                 i = j
             }

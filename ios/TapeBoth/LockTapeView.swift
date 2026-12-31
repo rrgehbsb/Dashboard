@@ -2,28 +2,16 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The marks of the lock-screen rulers; they fill up by themselves until the bell.
+/// A plain bar on the lock screen that fills up by itself until the bell.
 struct TapeBar: View {
     let from: Date
     let to: Date
-    var height: CGFloat = 18
-    private struct Marks: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path(), x = r.minX, i = 0
-            while x <= r.maxX - 2 {
-                // a voice, not a fence: the heights go up and down like someone talking
-                let d = Double(i), v = 0.3 + 0.7 * abs(sin(d * 0.55) * sin(d * 0.21 + 0.8)), h = r.height * CGFloat(i % 9 == 7 ? 0.24 : v)
-                p.addRoundedRect(in: CGRect(x: x, y: r.maxY - h, width: 2, height: h), cornerSize: CGSize(width: 1, height: 1))
-                x += 6; i += 1
-            }
-            return p
-        }
-    }
+    var height: CGFloat = 8
     var body: some View {
         ZStack {
-            Marks().fill(.white.opacity(0.24))
+            Capsule().fill(.white.opacity(0.18))
             ProgressView(timerInterval: from...max(to, from.addingTimeInterval(1)), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                .progressViewStyle(.linear).tint(.white).scaleEffect(x: 1, y: 14).frame(height: height).mask(Marks())
+                .progressViewStyle(.linear).tint(.white).scaleEffect(x: 1, y: 14).frame(height: height).mask(Capsule())
         }
         .frame(height: height)
     }

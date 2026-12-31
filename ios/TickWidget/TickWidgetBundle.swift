@@ -129,22 +129,14 @@ struct TodoView: View {
 
 // MARK: lock screen
 
-/// Minutes left as marks around a circle, like a watch bezel.
+/// Minutes left as a ring: a full one is an hour.
 struct LockDial: View {
     let e: Moment24
     var body: some View {
         ZStack {
-            Canvas { ctx, size in
-                let c = CGPoint(x: size.width / 2, y: size.height / 2), r = min(size.width, size.height) / 2 - 1
-                let left = e.say?.target.map { max(0, ($0 - IL.seconds(e.at)) / 60) } ?? 60
-                for i in 0..<30 {
-                    let a = Double(i) / 30 * 2 * .pi - .pi / 2, on = Double(i) < left / 2
-                    var p = Path()
-                    p.move(to: CGPoint(x: c.x + cos(a) * (r - (i % 5 == 0 ? 7 : 5)), y: c.y + sin(a) * (r - (i % 5 == 0 ? 7 : 5))))
-                    p.addLine(to: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r))
-                    ctx.stroke(p, with: .color(.white.opacity(on ? 1 : 0.3)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                }
-            }
+            let left = e.say?.target.map { max(0, ($0 - IL.seconds(e.at)) / 3600) } ?? 1
+            Circle().stroke(.white.opacity(0.28), lineWidth: 4).padding(2)
+            Circle().trim(from: 0, to: min(1, left)).stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)).padding(2)
             VStack(spacing: 0) {
                 if let s = e.say {
                     if let i = sign(s.lead) { Image(systemName: i).font(.system(size: 11, weight: .semibold)).frame(height: 13) }

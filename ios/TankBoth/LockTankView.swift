@@ -6,23 +6,12 @@ import WidgetKit
 struct RestBar: View {
     let from: Date
     let until: Date
-    var height: CGFloat = 18
-    private struct Marks: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            let n = Int(r.width / 6), step = r.width / CGFloat(max(1, n))
-            for i in 0...n {
-                let h = r.height * (i % 6 == 0 ? 1 : 0.5)
-                p.addRoundedRect(in: CGRect(x: r.minX + min(CGFloat(i) * step, r.width - 2), y: r.maxY - h, width: 2, height: h), cornerSize: CGSize(width: 1, height: 1))
-            }
-            return p
-        }
-    }
+    var height: CGFloat = 8
     var body: some View {
         ZStack {
-            Marks().fill(.white.opacity(0.24))
+            Capsule().fill(.white.opacity(0.18))
             ProgressView(timerInterval: from...max(until, from.addingTimeInterval(1)), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                .progressViewStyle(.linear).tint(.white).scaleEffect(x: 1, y: 14).frame(height: height).mask(Marks())
+                .progressViewStyle(.linear).tint(.white).scaleEffect(x: 1, y: 14).frame(height: height).mask(Capsule())
         }
         .frame(height: height)
     }
