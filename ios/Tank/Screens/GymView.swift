@@ -58,10 +58,10 @@ struct GymView: View {
             Button("Change my workouts") { sheet = .plan }
         } label: {
             HStack(spacing: 5) {
-                Text(w.name).face(.small, .medium)
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                Text(w.name).face(.lead, .semibold)
+                Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(pal.dim)
             }
-            .foregroundStyle(pal.faint).frame(minHeight: 44).contentShape(Rectangle())
+            .foregroundStyle(pal.ink).frame(minHeight: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Workout: \(w.name)")
     }

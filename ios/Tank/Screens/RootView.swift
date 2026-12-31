@@ -97,9 +97,8 @@ struct TopLine<L: View>: View {
             left
             Spacer()
             Button { app.youOpen = true } label: {
-                Text(String(app.name.prefix(1)).uppercased()).face(.small, .semibold).foregroundStyle(pal.ink).frame(width: 40, height: 40)
+                Text(String(app.name.prefix(1)).uppercased()).face(.body, .semibold).foregroundStyle(pal.ink).frame(width: 44, height: 44).background(pal.ink.opacity(0.13), in: .circle)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("You: settings")
         }
         .padding(.top, 6).padding(.horizontal, Look.side)
