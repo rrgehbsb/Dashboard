@@ -11,11 +11,11 @@ struct TodayList: View {
     var body: some View {
         let today = IL.today
         let list = app.todos(today)
-        let hw = app.lateHomework() + app.schoolItems(from: today, days: 1).filter { $0.kind == "hw" && !$0.done }
+        let hw = app.homeworkNow()
         // open ones, plus the one you just ticked (crossed out, so you can untick it)
         let open = list.filter { !$0.done || $0.id == app.lastDone }
         let room = max(2, Self.shown - min(hw.count, 2))
-        let left = open.filter { !$0.done }.count - open.prefix(room).filter { !$0.done }.count + max(0, hw.count - 2)
+        let left = open.filter { !$0.done }.count - open.prefix(room).filter { !$0.done }.count + hw.dropFirst(2).filter { !$0.done }.count
         VStack(alignment: .leading, spacing: 0) {
             ForEach(open.prefix(room)) { TodoRow(t: $0) }
             ForEach(hw.prefix(2)) { HomeworkRow(item: $0) }
@@ -36,7 +36,7 @@ struct TodayList: View {
             }
         }
         .padding(.horizontal, Look.side)
-        .animation(Look.spring, value: open.map(\.id))
+        .animation(Look.spring, value: open.map(\.id) + hw.map(\.id))
     }
 
     private func nextTest(_ today: String) -> AppModel.SchoolItem? { app.schoolItems(from: IL.add(today, 1), days: 7).first { $0.kind == "test" } }

@@ -17,9 +17,7 @@ final class AppModel: KnowsSchool {
     private(set) var schoolRow: CloudRow? // uid:school — trip settings, timetable settings, tests, homework
     private(set) var settingsRow: CloudRow? // uid:settings — name, look, routine, study
     let friends = Friends()
-    var light: Bool = UserDefaults.standard.bool(forKey: "tick.light") {
-        didSet { UserDefaults.standard.set(light, forKey: "tick.light") }
-    }
+    var light: Bool = Box.light { didSet { if light != Box.light { Box.light = light } } }
     var undo: UndoItem? = nil
     var toast: String? = nil
     /// The first-open questions (class, groups, bus stop, late) are on screen.
@@ -85,6 +83,7 @@ final class AppModel: KnowsSchool {
     /// App opened / came back: fetch everything, carry over unfinished to-dos.
     func wake() async {
         sharedSignIn()
+        if light != Box.light { light = Box.light } // changed in Tape or Tank
         guard signedIn || demo else { return }
         if !demo, !(await supa.accountExists()) { accountGone(); return }
         async let a: Void = transit.load()
@@ -385,6 +384,11 @@ final class AppModel: KnowsSchool {
     func lateHomework() -> [SchoolItem] {
         schoolItems(from: IL.add(IL.today, -7), days: 6).filter { $0.kind == "hw" && !$0.done }
     }
+    /// What the to-do list shows: late, for today and for tomorrow, plus the one you just ticked
+    /// (crossed out, so you can untick it).
+    func homeworkNow() -> [SchoolItem] {
+        (schoolItems(from: IL.add(IL.today, -7), days: 6) + schoolItems(from: IL.today, days: 1)).filter { $0.kind == "hw" && (!$0.done || $0.id == lastDone) }
+    }
 
     private func subjectId(for name: String?) -> String? {
         guard let name, !name.isEmpty else { return nil }
@@ -422,6 +426,7 @@ final class AppModel: KnowsSchool {
     }
 
     func setHomework(_ id: String, done: Bool) {
+        if done { lastDone = id; lastDoneAt = Date() }
         var l = sch("assignments")
         guard let i = l.firstIndex(where: { $0["id"]?.string == id }) else { return }
         l[i].set("status", .str(done ? "Done" : "Not started"))

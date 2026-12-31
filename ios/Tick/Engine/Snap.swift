@@ -36,9 +36,9 @@ enum Snap {
         s.days = (0..<4).map { day(app, IL.add(IL.today, $0), now: $0 == 0 ? IL.nowMin : 0) }
         let t = IL.today
         let open = app.todos(t).filter { !$0.done || $0.id == app.lastDone }
-        let hw = app.lateHomework() + app.schoolItems(from: t, days: 1).filter { $0.kind == "hw" && !$0.done }
+        let hw = app.homeworkNow()
         let all = open.map { TickSnap.Todo(id: $0.id, text: $0.text, note: $0.at.map(IL.hhmm), done: $0.done) }
-            + hw.map { TickSnap.Todo(id: "hw:" + $0.id, text: $0.title, note: IL.whenMid($0.dk), done: false) }
+            + hw.map { TickSnap.Todo(id: "hw:" + $0.id, text: $0.title, note: IL.whenMid($0.dk), done: $0.done) }
         s.todos = Array(all.prefix(8))
         s.more = max(0, all.count - 8)
         return s
@@ -83,7 +83,10 @@ enum Snap {
 extension AppModel {
     /// A to-do ticked on the Home Screen (the app was woken for it).
     func tickFromWidget(_ id: String, _ text: String) async {
-        if id.hasPrefix("hw:") { setHomework(String(id.dropFirst(3)), done: true) }
+        if id.hasPrefix("hw:") {
+            let h = String(id.dropFirst(3))
+            setHomework(h, done: !(homeworkNow().first { $0.id == h }?.done ?? false))
+        }
         else {
             let l = todos(IL.today)
             guard let t = l.first(where: { $0.id == id && $0.text == text }) ?? l.first(where: { $0.text == text }) else { return }

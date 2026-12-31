@@ -13,6 +13,12 @@ enum Box {
         return d
     }()
 
+    /// Dark or white: one choice for all three apps.
+    static var light: Bool {
+        get { let d = UserDefaults.standard; return d.object(forKey: "tick.light") != nil ? d.bool(forKey: "tick.light") : defaults.bool(forKey: "light") }
+        set { defaults.set(newValue, forKey: "light"); UserDefaults.standard.removeObject(forKey: "tick.light") }
+    }
+
     static func write<T: Encodable>(_ v: T, _ name: String) {
         guard let d = try? JSONEncoder().encode(v) else { return }
         try? d.write(to: dir.appendingPathComponent(name + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

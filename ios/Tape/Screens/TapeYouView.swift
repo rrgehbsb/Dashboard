@@ -29,8 +29,7 @@ struct TapeYouView: View {
                         if s.cls != nil, !app.school.groupSubjects.isEmpty { NavigationLink(value: Page.groups) { ValueLine(label: "Groups", value: app.groupsText) }.buttonStyle(PressRow()) }
                     }
                     Part(title: "Claude") {
-                        SwitchLine(label: "Read every lesson for me", note: "Finds homework, tests and key points. Only the words are sent, never the sound.", on: app.reader == .api) { app.setReader($0 ? .api : .mine) }
-                        if app.reader == .api, let m = money { ValueLine(label: "Money used", value: String(format: "$%.2f of $%.0f", m.used, m.limit)) }
+                        SwitchLine(label: "Read every lesson for me", note: "Finds homework, tests and key points. Only the words are sent, never the sound." + (app.reader == .api ? money.map { String(format: " It has used $%.2f of $%.0f.", $0.used, $0.limit) } ?? "" : ""), on: app.reader == .api) { app.setReader($0 ? .api : .mine) }
                         NavigationLink(value: Page.claude) { ValueLine(label: "Let my own Claude read them", value: "How") }.buttonStyle(PressRow())
                         if let t = app.brainTrouble { Text(t).face(.small).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true) }
                     }

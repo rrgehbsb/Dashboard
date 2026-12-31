@@ -12,7 +12,7 @@ class Base {
     private(set) var rows: [String: CloudRow] = [:]
     /// The first pull after opening is done.
     private(set) var fresh = false
-    var light: Bool { didSet { Box.defaults.set(light, forKey: "light") } }
+    var light: Bool { didSet { if light != Box.light { Box.light = light } } }
     var undo: UndoItem?
     @ObservationIgnored private var undoTask: Task<Void, Never>?
     @ObservationIgnored private var poll: Task<Void, Never>?
@@ -21,7 +21,7 @@ class Base {
     var areas: [String] { [] }
 
     init() {
-        light = UserDefaults.standard.object(forKey: "tick.light") as? Bool ?? Box.defaults.bool(forKey: "light")
+        light = Box.light
         if demo { started() } else if supa.session != nil { begin() }
     }
 
@@ -77,6 +77,7 @@ class Base {
     /// Opened, or came back: take over a sign-in made in another of the apps, fetch everything.
     func wake() async {
         guard !demo else { fresh = true; await pulled(); return }
+        if light != Box.light { light = Box.light } // changed in another app
         switch supa.adopt() {
         case .same: if !signedIn, supa.session != nil { begin() }
         case .signedIn: end(); begin()

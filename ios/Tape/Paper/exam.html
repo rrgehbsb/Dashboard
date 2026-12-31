@@ -22,6 +22,7 @@
   p.part > b { display: inline-block; width: 1.7em; text-indent: 0; font-weight: 600 }
   .katex { direction: ltr; unicode-bidi: isolate; font-size: 1.08em; white-space: nowrap; display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; text-indent: 0 }
   .katex-display .katex { display: block }
+  .nb { white-space: nowrap }
   .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: .5em 0 }
   details { margin-top: 6px }
   summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #555; font-weight: 500; -webkit-tap-highlight-color: transparent }
@@ -70,6 +71,17 @@
       return s;
     }));
     renderMathInElement(document.body, { throwOnError: false, delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }, { left: '$', right: '$', display: false }] });
+    // a bracket or a full stop never leaves its formula
+    document.querySelectorAll('.katex').forEach(k => {
+      if (k.closest('.katex-display')) return;
+      const box = k.parentNode.childNodes.length === 1 && k.parentNode.tagName === 'SPAN' ? k.parentNode : k, a = box.previousSibling, b = box.nextSibling;
+      const pre = a && a.nodeType === 3 && a.data.match(/[(\["\u05f4]$/), post = b && b.nodeType === 3 && b.data.match(/^[)\]"\u05f4.,:;?!]+/);
+      if (!pre && !post) return;
+      const s = el('span', 'nb'); box.replaceWith(s);
+      if (pre) { a.data = a.data.slice(0, -1); s.append(pre[0]) }
+      s.append(box);
+      if (post) { b.data = b.data.slice(post[0].length); s.append(post[0]) }
+    });
   }
 </script>
 </body>
