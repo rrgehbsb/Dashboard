@@ -9,7 +9,7 @@ final class Deck {
     private(set) var reel: Reel?
     private(set) var playing = false { didSet { if playing != oldValue { onTurn?() } } }
     var speed: Double = { let v = UserDefaults.standard.double(forKey: "tape.speed"); return v >= 0.5 ? v : 1 }() {
-        didSet { UserDefaults.standard.set(speed, forKey: "tape.speed"); rebase(); pitch.rate = Float(speed); tell() }
+        didSet { UserDefaults.standard.set(speed, forKey: "tape.speed"); rebase(); pitch.rate = Float(speed); tell(); onTurn?() }
     }
     /// Changes when another lesson starts.
     private(set) var id: String?
@@ -99,6 +99,7 @@ final class Deck {
         base = min(max(0, u), max(0, r.length - 0.1)); since = Date()
         id = r.spot(base)?.id
         if was { run() } else { keep(); tell() }
+        onTurn?()
     }
     func skip(_ s: Double) { seek(now + s) }
     func jump(_ way: Int) {
@@ -143,7 +144,7 @@ final class Deck {
         if n != id {
             if let old = id { onHeard?(old) }
             id = n
-            tell()
+            tell(); onTurn?()
         }
         if u >= r.length - 0.05 {
             if let n { onHeard?(n) }

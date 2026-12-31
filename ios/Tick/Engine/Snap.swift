@@ -1,3 +1,4 @@
+import ActivityKit
 import AppIntents
 import BackgroundTasks
 import Foundation
@@ -72,7 +73,9 @@ enum Snap {
     static let task = "io.github.rrgehbsb.tick.refresh"
     static func planRefresh() {
         let r = BGAppRefreshTaskRequest(identifier: task)
-        r.earliestBeginDate = Date().addingTimeInterval(45 * 60)
+        // right after you should have arrived, so the countdown leaves the lock screen by itself
+        let there = Activity<TripAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map { $0.content.state.arrive.addingTimeInterval(120) }.min()
+        r.earliestBeginDate = min(there.map { max($0, Date().addingTimeInterval(60)) } ?? .distantFuture, Date().addingTimeInterval(45 * 60))
         try? BGTaskScheduler.shared.submit(r)
     }
 }

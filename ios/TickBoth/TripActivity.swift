@@ -49,9 +49,17 @@ struct OnMyWayIntent: LiveActivityIntent {
 }
 
 extension TripAttributes.ContentState {
-    /// Nobody touched it and its time passed (no app is running then): count to the end of
-    /// the trip, which stays right all the way.
-    var onItsOwn: Self {
+    /// What it shows once its time has passed.
+    var passed: Self {
+        guard target >= arrive.addingTimeInterval(-1) else { return onItsOwn }
+        var s = self
+        s.stage = "there"; s.steps = []
+        s.lead = place == "school" ? "At school" : "Home"
+        return s
+    }
+    /// Nobody touched it (no app is running then): count to the end of the trip, which stays
+    /// right all the way.
+    private var onItsOwn: Self {
         var s = self
         s.stage = "riding"
         s.steps = steps.filter { $0.at >= target }

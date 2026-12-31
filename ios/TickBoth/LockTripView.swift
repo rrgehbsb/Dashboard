@@ -55,7 +55,8 @@ struct LockTripView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(state.lead).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                    Countdown(to: state.target, size: 60).padding(.leading, -2).padding(.top, -4)
+                    if state.stage == "there" { Text(state.arrive.addingTimeInterval(state.shift), format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).font(.system(size: 60, weight: .medium)).monospacedDigit().tracking(-2.4).padding(.leading, -2).padding(.top, -4) }
+                    else { Countdown(to: state.target, size: 60).padding(.leading, -2).padding(.top, -4) }
                 }
                 Spacer(minLength: 8)
                 if state.stage == "leave" {

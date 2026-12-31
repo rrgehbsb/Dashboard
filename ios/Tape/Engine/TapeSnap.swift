@@ -16,15 +16,21 @@ enum TapeSnap {
             let r = m.reel(day: dk)
             f.dk = dk; f.seconds = r.length
             f.rows = m.tapes.on(dk).map { .init(id: $0.id, name: $0.name, title: $0.title, minutes: max(1, Int((r.length(of: $0.id) / 60).rounded())), heard: $0.heard) }
-            let v = ReelMarks(r, m, every: max(1, r.length / 60)).marks
-            f.marks = v.map { Double($0.height) }
+            let on = m.deck.isOn(r.key), u = on ? m.deck.now : Deck.saved(r.key, r.length)
+            if u > 1, u < r.length - 1, let s = r.spot(u) {
+                f.lesson = m.tapes.all[s.id]?.name
+                f.left = (r.length - u).rounded()
+                if on, m.deck.playing { f.ends = Date().addingTimeInterval(m.deck.left) }
+            } else if on, m.deck.playing { f.lesson = r.spot(u).flatMap { m.tapes.all[$0.id]?.name }; f.left = r.length; f.ends = Date().addingTimeInterval(m.deck.left) }
+            f.marks = ReelMarks(r, m, every: max(1, r.length / 60)).marks.filter { $0.at >= u - 20 }.map { Double($0.height) }
         }
         for i in 0..<5 {
             let d = IL.add(IL.today, i)
             if let s = m.slots(d).first(where: { i > 0 || $0.end > IL.nowMin }) { f.first = s.start; f.firstName = Subjects.name(s.subject); f.firstDay = d; break }
         }
-        f.playing = m.deck.playing
         f.shift = IL.shift
+        // the second it ends wobbles a little: that's no news
+        if let a = f.ends, let b = last?.ends, abs(a.timeIntervalSince(b)) < 3 { f.ends = b; f.left = last?.left ?? f.left }
         guard f != last else { return }
         last = f
         Box.write(f, TapeFacts.file)

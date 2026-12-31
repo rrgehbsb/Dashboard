@@ -45,17 +45,19 @@ struct DayTapeView: View {
             else {
                 HStack(alignment: .top, spacing: 20) {
                     one(f).frame(width: 142)
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(f.rows.prefix(f.rows.count > 4 ? 3 : 4)) { r in
+                            if r != f.rows.first { Spacer(minLength: 0) }
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(r.name).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(r.heard ? 0.46 : 1)).lineLimit(1).minimumScaleFactor(0.8)
                                 Spacer(minLength: 0)
                                 Text("\(r.minutes) min").font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.46))
                             }
                         }
-                        if f.rows.count > 4 { Text("\(f.rows.count - 3) more").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.46)) }
+                        if f.rows.count > 4 { Spacer(minLength: 0); Text("\(f.rows.count - 3) more").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.46)) }
+                        if f.rows.count < 4 { Spacer(minLength: 0) }
                     }
-                    .padding(.top, 3)
+                    .padding(.vertical, 3)
                 }
                 .foregroundStyle(.white)
             }
@@ -73,7 +75,7 @@ struct DayTapeView: View {
     private func one(_ f: TapeFacts) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title(f)).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(IL.clock(f.seconds)).font(.system(size: 54, weight: .medium)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.top, -3).padding(.leading, -2)
+            number(f).font(.system(size: 54, weight: .medium)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.top, -3).padding(.leading, -2)
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 12) {
                 Button(intent: PlayDayIntent()) {
@@ -88,13 +90,18 @@ struct DayTapeView: View {
                         ctx.fill(Path(roundedRect: CGRect(x: CGFloat(i) * gap, y: size.height - h, width: 2.5, height: h), cornerRadius: 1.25), with: .color(.white.opacity(0.9)))
                     }
                 }
-                .frame(height: 40).padding(.trailing, -16)
+                .frame(height: 40).padding(.trailing, family == .systemSmall ? -16 : 0)
             }
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+    @ViewBuilder private func number(_ f: TapeFacts) -> some View {
+        if let e = f.ends, e > Date() { Text(timerInterval: Date()...e, countsDown: true) }
+        else { Text(IL.clock(f.lesson == nil ? f.seconds : f.left)) }
+    }
     private func title(_ f: TapeFacts) -> String {
+        if let l = f.lesson { return l }
         let today = IL.dk(e.date.addingTimeInterval(f.shift)), d = IL.daysFrom(f.dk, to: today)
         return (d == 0 ? "Today" : d == -1 ? "Yesterday" : d > -7 ? IL.dayLong[IL.weekday(f.dk)] : IL.shortDate(f.dk)) + " in"
     }

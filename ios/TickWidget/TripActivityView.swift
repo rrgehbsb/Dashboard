@@ -8,11 +8,11 @@ struct TripLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripAttributes.self) { context in
             // nobody touched it and the leaving time passed: it moves on to the next step
-            LockTripView(state: context.isStale ? context.state.onItsOwn : context.state)
+            LockTripView(state: context.isStale ? context.state.passed : context.state)
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let s = context.isStale ? context.state.onItsOwn : context.state
+            let s = context.isStale ? context.state.passed : context.state, icon = s.stage == "there" ? "checkmark" : s.stage == "leave" ? "figure.walk" : s.steps.first?.icon ?? "figure.walk"
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -24,17 +24,17 @@ struct TripLiveActivity: Widget {
                     .padding(.leading, 8).padding(.top, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(to: s.target, size: 44).multilineTextAlignment(.trailing).frame(maxWidth: 140, alignment: .trailing).padding(.trailing, 8)
+                    if s.stage != "there" { Countdown(to: s.target, size: 44).multilineTextAlignment(.trailing).frame(maxWidth: 140, alignment: .trailing).padding(.trailing, 8) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     LiveRuler(from: s.from, to: s.target, height: 20).padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 6)
                 }
             } compactLeading: {
-                Image(systemName: s.stage == "leave" ? "figure.walk" : s.steps.first?.icon ?? "figure.walk").font(.system(size: 14, weight: .semibold))
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold))
             } compactTrailing: {
-                Countdown(to: s.target, size: 15, weight: .semibold).multilineTextAlignment(.trailing).frame(maxWidth: 48)
+                if s.stage != "there" { Countdown(to: s.target, size: 15, weight: .semibold).multilineTextAlignment(.trailing).frame(maxWidth: 48) }
             } minimal: {
-                Image(systemName: s.stage == "leave" ? "figure.walk" : s.steps.first?.icon ?? "figure.walk").font(.system(size: 13, weight: .semibold))
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold))
             }
             .keylineTint(.orange)
         }
