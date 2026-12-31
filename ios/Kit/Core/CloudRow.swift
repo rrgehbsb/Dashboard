@@ -8,6 +8,7 @@ import Observation
 ///    unchanged (compared with ==, both values from the cloud)
 ///  • no pulls while an edit is waiting to go up
 ///  • edits not yet sent survive the app closing (kept on the phone, sent next time)
+///  • a list changed here and somewhere else (Tick, Tape, the website): both changes are kept
 @MainActor @Observable
 final class CloudRow {
     let area: String
@@ -20,6 +21,8 @@ final class CloudRow {
     @ObservationIgnored private weak var supa: Supa?
     @ObservationIgnored private var dirty: Set<String> = []
     @ObservationIgnored private var gen: [String: Int] = [:]
+    /// What a key was before the edits that are still waiting here.
+    @ObservationIgnored private var before: [String: JSON] = [:]
     @ObservationIgnored private var lastRemoteAt: Double? = nil
     @ObservationIgnored private var pushTask: Task<Void, Never>? = nil
     @ObservationIgnored private var pushing = false
@@ -27,6 +30,8 @@ final class CloudRow {
     @ObservationIgnored private var initial: Set<String> = []
     @ObservationIgnored private var lastLocalEdit = Date.distantPast
     @ObservationIgnored var merge: [String: (JSON?, JSON?) -> JSON] = [:]
+    /// The same for every key without its own rule (rows where each key is one item).
+    @ObservationIgnored var mergeEach: ((JSON?, JSON?) -> JSON)?
     @ObservationIgnored var onChange: (() -> Void)?
 
     init(area: String, supa: Supa?, demo: [String: JSON]? = nil) {
@@ -40,6 +45,7 @@ final class CloudRow {
         }
         if let c = Self.read(file(".json")), let o = c.object { data = o }
         if let d = Self.read(file(".dirty.json"))?.array { dirty = Set(d.compactMap { $0.string }) }
+        if !dirty.isEmpty, let b = Self.read(file(".before.json"))?.object { before = b }
         initial = Set(data.keys)
     }
 
@@ -48,6 +54,7 @@ final class CloudRow {
     func get(_ k: String) -> JSON? { data[k] }
 
     func set(_ k: String, _ v: JSON) {
+        if !dirty.contains(k) { before[k] = data[k] ?? .null }
         data[k] = v
         gen[k, default: 0] += 1
         dirty.insert(k)
@@ -82,31 +89,33 @@ final class CloudRow {
         guard let supa, !isDemo, supa.uid == owner, !dirty.isEmpty, !pushing else { return }
         pushing = true
         let keys = Array(dirty)
-        var snap: [String: Int] = [:]
-        for k in keys { snap[k] = gen[k] ?? 0 }
+        var snap: [String: Int] = [:], sent: [String: JSON] = [:]
+        for k in keys { snap[k] = gen[k] ?? 0; sent[k] = data[k] ?? .null }
         var failed = false
         do {
             let cloud = try await supa.getRow(area) ?? [:]
             var patch: [String: JSON] = [:]
             for k in keys {
                 let local = data[k] ?? .null
-                if let m = merge[k] { patch[k] = m(cloud[k], local) }
+                if let m = merge[k] ?? mergeEach { patch[k] = m(cloud[k], local) }
                 else if !synced, !initial.contains(k), let c = cloud[k] { patch[k] = Self.addOnly(c, local) }
+                else if let c = cloud[k], let b = before[k] { patch[k] = Self.both(before: b, theirs: c, ours: local) }
                 else { patch[k] = local }
             }
             let at = (Date().timeIntervalSince1970 * 1000).rounded()
             patch["_pushAt"] = .num(at)
             try await supa.patchRow(area, patch)
             var changed = false
-            for k in keys where (gen[k] ?? 0) == snap[k] {
-                dirty.remove(k)
+            for k in keys {
+                guard (gen[k] ?? 0) == snap[k] else { before[k] = sent[k]; continue } // edited again meanwhile
+                dirty.remove(k); before[k] = nil
                 if patch[k] != data[k] { data[k] = patch[k]; changed = true }
             }
             synced = true
             ready = true
             lastRemoteAt = at
             for (k, v) in cloud where k != "_pushAt" && k != "_localAt" && !dirty.contains(k) && !keys.contains(k) {
-                let nv = merge[k].map { $0(data[k], v) } ?? v
+                let nv = (merge[k] ?? mergeEach).map { $0(data[k], v) } ?? v
                 if nv != data[k] { data[k] = nv; changed = true }
             }
             save()
@@ -133,13 +142,44 @@ final class CloudRow {
             lastRemoteAt = at
             var changed = first
             for (k, v) in row where k != "_pushAt" && k != "_localAt" {
-                let nv = merge[k].map { $0(data[k], v) } ?? v
+                let nv = (merge[k] ?? mergeEach).map { $0(data[k], v) } ?? v
                 if nv != data[k] { data[k] = nv; changed = true }
             }
             synced = true
             save()
             if changed { rev += 1; onChange?() }
         } catch {}
+    }
+
+    /// The same key changed here and somewhere else since they last agreed: keep what each side
+    /// added, changed and removed (homework, tests and subjects by id, to-dos by their text).
+    nonisolated static func both(before: JSON, theirs: JSON, ours: JSON) -> JSON {
+        guard theirs != before, theirs != ours else { return ours }
+        if let t = theirs.object, let o = ours.object {
+            let b = before.object ?? [:]
+            var out = t
+            for k in Set(o.keys).union(b.keys) where o[k] != b[k] { out[k] = o[k] }
+            return .obj(out)
+        }
+        guard let T = named(theirs), let O = named(ours), let B = named(before.array == nil ? .arr([]) : before) else { return ours }
+        let t = Dictionary(T, uniquingKeysWith: { a, _ in a }), o = Dictionary(O, uniquingKeysWith: { a, _ in a }), b = Dictionary(B, uniquingKeysWith: { a, _ in a })
+        var out: [JSON] = []
+        for (k, v) in O {
+            if let x = t[k] { out.append(v == b[k] ? x : v) }       // changed here: ours, else theirs
+            else if b[k] == nil || b[k] != v { out.append(v) }      // new or changed here (else removed there)
+        }
+        out += T.filter { o[$0.0] == nil && b[$0.0] == nil }.map(\.1) // new there
+        return .arr(out)
+    }
+    private nonisolated static func named(_ j: JSON) -> [(String, JSON)]? {
+        guard let a = j.array else { return nil }
+        var seen: [String: Int] = [:], out: [(String, JSON)] = []
+        for x in a {
+            guard x.object != nil, let id = x["id"]?.string ?? x["text"]?.string else { return nil }
+            seen[id, default: 0] += 1
+            out.append(("\(id)#\(seen[id]!)", x))
+        }
+        return out
     }
 
     /// Before this phone's first sync its edits may only add to what's in the cloud.
@@ -169,6 +209,7 @@ final class CloudRow {
         guard !isDemo else { return }
         if let f = file(".json") { try? JSON.obj(data).data.write(to: f, options: .atomic) }
         if let f = file(".dirty.json") { try? JSON.arr(dirty.map { .str($0) }).data.write(to: f, options: .atomic) }
+        if let f = file(".before.json") { try? JSON.obj(before).data.write(to: f, options: .atomic) }
     }
     private static func read(_ url: URL?) -> JSON? {
         guard let url, let d = try? Data(contentsOf: url) else { return nil }

@@ -25,10 +25,10 @@ struct SetupFlow: View {
                     Group {
                         switch step {
                         case .cls:
-                            if waiting { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) } else { ClassGrid { wait($0) } }
+                            if waiting { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) } else { ClassGrid(app: app) { wait($0) } }
                             Button("I’m not at this school") { app.skipSetup(); app.setupOpen = false }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56)
                         case .groups:
-                            GroupTicks()
+                            GroupTicks(app: app)
                         case .stop:
                             StopSearch { go(.late) }
                             Button("I don’t take the bus") { var c = app.commute; c.setup = true; app.setCommute(c); go(.late) }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56)

@@ -18,9 +18,9 @@ struct YouView: View {
                         .submitLabel(.done).onSubmit(saveName).padding(.leading, -3)
                         .accessibilityLabel("Your name")
                     Part(title: "School") {
-                        NavigationLink { ClassPage() } label: { ValueLine(label: "Class", value: className(s)) }.buttonStyle(PressRow())
+                        NavigationLink { ClassPage(app: app) } label: { ValueLine(label: "Class", value: app.classText) }.buttonStyle(PressRow())
                         if s.cls != nil, !app.school.groupSubjects.isEmpty {
-                            NavigationLink { GroupsPage() } label: { ValueLine(label: "Groups", value: groups(s)) }.buttonStyle(PressRow())
+                            NavigationLink { GroupsPage(app: app) } label: { ValueLine(label: "Groups", value: app.groupsText) }.buttonStyle(PressRow())
                         }
                         RulerField(label: "I can come late by", value: s.lateMin, range: 0...30, step: 5, big: 15, text: { $0 == 0 ? "never" : "\($0) min" }) { v in var n = s; n.lateMin = v; app.setSchoolSettings(n) }
                         if s.lateMin > 0 { SwitchLine(label: "Only on 07:45 days", on: !s.lateAll) { v in var n = s; n.lateAll = !v; app.setSchoolSettings(n) } }
@@ -82,11 +82,6 @@ struct YouView: View {
         let n = name.trimmingCharacters(in: .whitespaces)
         if !n.isEmpty && n != app.name { app.setName(n) }
     }
-    private func className(_ s: School.Settings) -> String { s.cls.map { id in "\u{2068}" + (app.school.classes.first { $0.id == id }?.name ?? id) + "\u{2069}" } ?? "Pick yours" }
-    private func groups(_ s: School.Settings) -> String {
-        let g = app.school.groupSubjects.filter { picked(s, $0) }.map(Subjects.name)
-        return g.isEmpty ? "Pick yours" : g.joined(separator: ", ")
-    }
     private var checked: String {
         guard let at = app.school.fetchedAt else { return "" }
         let m = Int(Date().timeIntervalSince(at) / 60)
@@ -111,63 +106,7 @@ struct YouView: View {
     }
 }
 
-private func picked(_ s: School.Settings, _ g: String) -> Bool { s.mine.contains { School.norm($0.split(separator: "|").first.map(String.init) ?? $0) == g } }
-
-// MARK: the three pickers (used in You and on the first open)
-
-/// Every class of the school, one row per grade.
-struct ClassGrid: View {
-    var picked: (String) -> Void
-    @Environment(AppModel.self) private var app
-    @Environment(\.pal) private var pal
-    private var grades: [[(id: String, name: String)]] {
-        var out: [(g: String, l: [(id: String, name: String)])] = []
-        for c in app.school.classes {
-            let g = String(c.id.prefix { $0 != "-" })
-            if out.last?.g == g { out[out.count - 1].l.append(c) } else { out.append((g, [c])) }
-        }
-        return out.map(\.l)
-    }
-    var body: some View {
-        let rows = grades, wide = max(4, rows.map(\.count).max() ?? 4)
-        if rows.isEmpty { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) }
-        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-            ForEach(rows, id: \.first!.id) { row in
-                GridRow {
-                    ForEach(row, id: \.id) { c in one(c) }
-                    ForEach(row.count..<max(row.count, wide), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity).frame(height: 1).gridCellUnsizedAxes(.vertical) }
-                }
-            }
-        }
-    }
-    private func one(_ c: (id: String, name: String)) -> some View {
-        let on = c.id == app.schoolSettings.cls
-        return Button {
-            Buzz.tap()
-            var s = app.schoolSettings
-            if s.cls != c.id { s.cls = c.id; s.mine = []; app.setSchoolSettings(s) }
-            picked(c.id)
-        } label: {
-            Text("\u{2068}\(c.name)\u{2069}").face(.lead, on ? .semibold : .regular).foregroundStyle(on || app.schoolSettings.cls == nil ? pal.ink : pal.dim)
-                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(PressRow())
-    }
-}
-
-struct GroupTicks: View {
-    @Environment(AppModel.self) private var app
-    var body: some View {
-        let s = app.schoolSettings
-        ForEach(app.school.groupSubjects, id: \.self) { g in
-            let on = picked(s, g)
-            SwitchLine(label: Subjects.name(g), on: on) { v in
-                var n = app.schoolSettings
-                if v { n.mine.append(g) } else { n.mine.removeAll { School.norm($0.split(separator: "|").first.map(String.init) ?? $0) == g } }
-                app.setSchoolSettings(n)
-            }
-        }
-    }
-}
+// MARK: picking the stop (used in You and on the first open; class and groups are in Kit)
 
 struct StopSearch: View {
     var picked: () -> Void
@@ -209,35 +148,6 @@ struct StopSearch: View {
     }
 }
 
-private struct PickerPage<C: View>: View {
-    let title: String
-    var note: String? = nil
-    @ViewBuilder var content: C
-    @Environment(\.pal) private var pal
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).foregroundStyle(pal.ink).frame(width: 44, height: 44) }
-                    .glassEffect(.regular.interactive(), in: .circle).padding(.leading, -4).accessibilityLabel("Back")
-                Text(title).face(.title).padding(.top, 22)
-                if let note { Text(note).face(.body).foregroundStyle(pal.dim).padding(.top, 6).fixedSize(horizontal: false, vertical: true) }
-                content.padding(.top, 18)
-            }
-            .padding(.horizontal, Look.side).padding(.top, 26).padding(.bottom, 60)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .toolbar(.hidden, for: .navigationBar)
-        .background(pal == .dark ? Color(white: 0.055) : pal.bg)
-    }
-}
-struct ClassPage: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View { PickerPage(title: "Class") { ClassGrid { _ in dismiss() } } }
-}
-struct GroupsPage: View {
-    var body: some View { PickerPage(title: "Groups", note: "Some lessons split. Tick yours, so your day starts and ends right.") { GroupTicks() } }
-}
 struct StopPage: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View { PickerPage(title: "Your stop", note: "Where you get on in the morning.") { StopSearch { dismiss() } } }

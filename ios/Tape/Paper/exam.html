@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="katex.min.css">
+<style>
+  :root { color-scheme: light }
+  * { box-sizing: border-box }
+  body { margin: 0; background: #fff; color: #0a0a0a; font: 18px/1.62 -apple-system, "SF Hebrew", "Arial Hebrew", sans-serif; padding: 20px 24px 90px; -webkit-text-size-adjust: 100% }
+  header { padding-bottom: 14px }
+  h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.5px; margin: 0 0 4px; font-weight: 650 }
+  .about { margin: 0; color: #444 }
+  .fill { display: flex; gap: 22px; margin: 22px 0 6px }
+  .fill span { flex: 1; display: flex; gap: 8px; align-items: flex-end; white-space: nowrap }
+  .fill i { flex: 1; border-bottom: 1px solid #999; height: 1.4em }
+  section { margin-top: 34px; break-inside: avoid }
+  h2 { font-size: 21px; margin: 0 0 6px; font-weight: 650; display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
+  h2 small { font-size: 16px; font-weight: 400; color: #555 }
+  p { margin: 0 0 8px; overflow-wrap: anywhere }
+  p.part { padding-inline-start: 1.7em; text-indent: -1.7em }
+  p.part > b { display: inline-block; width: 1.7em; text-indent: 0; font-weight: 600 }
+  .katex { direction: ltr; unicode-bidi: isolate; font-size: 1.08em }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: .5em 0 }
+  details { margin-top: 6px }
+  summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #555; font-weight: 500; -webkit-tap-highlight-color: transparent }
+  summary::-webkit-details-marker { display: none }
+  details[open] summary { color: #0a0a0a }
+  .room { display: none }
+  @media print {
+    body { font-size: 12.5pt; padding: 0 }
+    details { display: none }
+    .room { display: block; height: 118pt }
+    h1 { font-size: 22pt } h2 { font-size: 14pt } h2 small { font-size: 11pt }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p class="about" id="about"></p>
+  <div class="fill"><span>שם: <i></i></span><span>תאריך: <i></i></span></div>
+</header>
+<main id="q"></main>
+<script src="katex.min.js"></script>
+<script src="auto-render.min.js"></script>
+<script>
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
+  // one paragraph per line; "א. …" lines hang under their letter
+  function text(into, s) {
+    for (const l of String(s || '').split('\n')) {
+      if (!l.trim()) continue;
+      const m = l.match(/^\s*([\u05d0-\u05ea]\.|\(?\d+[.)])\s+(.*)$/);
+      const p = el('p', m ? 'part' : '');
+      if (m) { p.append(el('b', '', m[1])); p.append(document.createTextNode(m[2])) } else p.textContent = l;
+      into.append(p);
+    }
+  }
+  function show(e) {
+    title.textContent = e.title;
+    const pts = e.questions.reduce((a, q) => a + (q.points || 0), 0);
+    about.textContent = `${e.questions.length} שאלות, ${e.minutes} דקות, ${pts} נקודות. ענו על כולן והסבירו כל צעד.`;
+    q.replaceChildren(...e.questions.map((x, i) => {
+      const s = el('section'), h = el('h2', '', `שאלה ${i + 1}`);
+      h.append(el('small', '', `${x.points} נקודות`));
+      s.append(h); text(s, x.text); s.append(el('div', 'room'));
+      const d = el('details'); d.append(el('summary', '', 'הפתרון')); const b = el('div'); text(b, x.solution); d.append(b);
+      s.append(d);
+      return s;
+    }));
+    renderMathInElement(document.body, { throwOnError: false, delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }, { left: '$', right: '$', display: false }] });
+  }
+</script>
+</body>
+</html>

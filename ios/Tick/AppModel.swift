@@ -5,7 +5,7 @@ import UIKit
 
 /// Everything the screens share: sign-in, the synced rows, timetables, undo.
 @MainActor @Observable
-final class AppModel {
+final class AppModel: KnowsSchool {
     static let shared = AppModel()
     let supa = Supa()
     let transit = Transit()
