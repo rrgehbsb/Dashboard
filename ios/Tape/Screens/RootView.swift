@@ -147,8 +147,9 @@ private struct Mini: ViewModifier {
 /// A line of news over the bar.
 private struct Note: View {
     let text: String
+    @Environment(\.pal) private var pal
     var body: some View {
-        Text(text).face(.small, .medium).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+        Text(text).face(.small, .medium).foregroundStyle(pal.ink).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20).padding(.vertical, 14).glassEffect(.regular, in: .capsule).padding(.horizontal, 16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
     }

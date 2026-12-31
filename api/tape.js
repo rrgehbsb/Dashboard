@@ -537,4 +537,4 @@ module.exports = async function handler(req, res) {
   }
 };
 module.exports.config = { maxDuration: 300 };
-module.exports.parts = { READ, NOTE_SHAPE, WRITE, TEST_SHAPE, askNotes, shape, brief, testOf, target }; // for the tests in tools/
+module.exports.parts = { READ, NOTE_SHAPE, WRITE, TEST_SHAPE, askNotes, shape, brief, testOf, target, signedIn, pay, claude, BEST, Stop }; // for the tests in tools/

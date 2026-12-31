@@ -38,11 +38,14 @@ struct SignInView: View {
                     Button(new ? "I have an account" : "I’m new") { withAnimation(Look.quick) { new.toggle(); problem = nil } }
                         .face(.body, .medium).foregroundStyle(pal.dim).frame(maxWidth: .infinity, minHeight: 56)
                 }
-                .padding(.horizontal, Look.side).padding(.top, 90)
+                // with the keyboard up everything moves higher, so it never hides the button
+                .padding(.horizontal, Look.side).padding(.top, focus == nil ? 90 : 30)
+                .animation(Look.quick, value: focus == nil)
             }
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
         }
         .foregroundStyle(pal.ink)
+        .onChange(of: name + email + pass) { if problem != nil { withAnimation(Look.quick) { problem = nil } } }
     }
 
     private func field(_ t: String, _ v: Binding<String>, _ i: Int) -> some View {

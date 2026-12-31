@@ -78,11 +78,15 @@ module.exports = async function handler(req, res) {
     if (nutrients.kcal == null) {
       return res.status(200).json({ ok: false, error: 'no-data', message: 'Found the product but it has no nutrition data logged — try Quick Add.' });
     }
+    // a real portion in grams, when the maker says one, for the ruler to start on
+    const sq = Number(p.serving_quantity), sm = String(p.serving_size || '').match(/([\d.]+)\s*g/i);
+    const serving = sq > 0 && sq < 2000 ? sq : sm ? Number(sm[1]) : null;
     return res.status(200).json({
       ok: true,
       code: code,
       name: p.product_name || p.generic_name || ('Product ' + code),
       brand: p.brands || null,
+      serving: serving && isFinite(serving) ? serving : null,
       nutrients: nutrients, // per 100g, converted to registry units
     });
   } catch (e) {

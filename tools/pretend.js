@@ -16,6 +16,9 @@ const DB = { app_state: [], profiles: [], friendships: [], presence: [], locatio
 const KEYS = { app_state: 'key', profiles: 'id', presence: 'user_id', locations: 'user_id', notify_log: 'key', friendships: 'id' };
 const users = new Map(), tokens = new Map(); // email -> user · token -> user id
 let claudeCalls = 0;
+// Some api/ files name the real servers themselves. Here they get this one too, so a test never leaves this computer.
+const away = globalThis.fetch;
+globalThis.fetch = (u, o) => { const s = String(u && u.url || u), h = [...REAL, 'https://api.anthropic.com', 'https://openrouter.ai'].find(x => s.startsWith(x)); return away(h ? HERE + s.slice(h.length) : u, o); };
 
 /* ---------- sign-in ---------- */
 function session(u) {
@@ -105,8 +108,11 @@ function claude(b) {
   const s = JSON.stringify((((b.output_config || {}).format || {}).schema || {}).properties || {}), text = b.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
   const L = [...text.matchAll(/^\[(\d+) [\d:]+\] (.*)$/gm)].map(m => ({ i: +m[1], s: m[2] })), pick = L.filter(x => x.s.length > 40);
   let out = { text: 'pretend' };
+  // typed food ("2 eggs and toast"): the website's old way of asking wants a bare list
+  if (/nutrition estimator/.test(String(b.system))) out = text.split(/,|\band\b/).map(x => x.trim()).filter(Boolean).map((x, i) => ({ name: x.replace(/^\d+\s*/, ''), qty_desc: (/^\d+/.exec(x) || ['1'])[0], kcal: 150 + 40 * i, protein_g: 9 + i, carbs_g: 12, fat_g: 6 }));
   if (s.includes('"keep"')) out = { title: 'Pretend notes', points: pick.slice(0, 5).map(x => ({ text: x.s.slice(0, 120), line: x.i })), homework: [{ text: 'עמוד 84, תרגילים 3 עד 6', date: '', line: (pick[0] || { i: 0 }).i }], tests: [], keep: pick.filter((x, i) => i % 3 === 0).map(x => ({ from: x.i, to: Math.min(L.length - 1, x.i + 2), weight: 1 + x.i % 3 })) };
   else if (s.includes('"questions"')) out = { title: 'Pretend test', minutes: 75, questions: [1, 2, 3].map(n => ({ points: 30, text: `Question ${n}: a body of mass $m=${n}\\,kg$ moves at $v=\\frac{${n}0}{3}$. Find its energy.`, solution: `$E=\\frac{1}{2}mv^2$, ${n * 10} points each.` })) };
+  else if (s.includes('"kcal"')) out = { items: [{ name: 'Grilled chicken', qty: '1 breast', kcal: 280, protein_g: 45, carbs_g: 0, fat_g: 9 }, { name: 'Rice', qty: '1 cup', kcal: 205, protein_g: 4, carbs_g: 45, fat_g: 0 }, { name: 'Side salad', qty: 'a small bowl', kcal: 60, protein_g: 2, carbs_g: 8, fat_g: 2 }] };
   const t = JSON.stringify(out);
   return { id: 'msg_pretend', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: t }], stop_reason: 'end_turn', usage: { input_tokens: Math.round(text.length / 1.8), output_tokens: Math.round(t.length / 3) } };
 }

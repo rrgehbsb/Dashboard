@@ -19,7 +19,7 @@ struct BigCount: View {
         .animation(.snappy(duration: 0.3), value: s)
         .lineLimit(1).minimumScaleFactor(0.5)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(s >= 3600 ? "\(s / 3600) hours \((s % 3600) / 60) minutes" : "\(s / 60) minutes")
+        .accessibilityLabel(Duration.seconds(s >= 600 ? s / 60 * 60 : s).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
     }
 }
 
@@ -56,11 +56,12 @@ extension TabRole {
 struct UndoBar: View {
     let text: String
     let undo: () -> Void
+    @Environment(\.pal) private var pal
     var body: some View {
         HStack(spacing: 16) {
-            Text(text).face(.small, .medium).foregroundStyle(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(text).face(.small, .medium).foregroundStyle(pal.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("Undo", action: undo).face(.small, .semibold).foregroundStyle(.white).frame(minWidth: 52, minHeight: 44)
+            Button("Undo", action: undo).face(.small, .semibold).foregroundStyle(pal.ink).frame(minWidth: 52, minHeight: 44)
         }
         .padding(.leading, 20).padding(.trailing, 10).frame(minHeight: 52)
         .glassEffect(.regular.interactive(), in: .capsule)

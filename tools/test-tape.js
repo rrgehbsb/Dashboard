@@ -1,4 +1,4 @@
-// node tools/test-tape.js : checks api/tape.js against the pretend server (tools/pretend.js). No network, no money.
+// node tools/test-tape.js : checks api/tape.js and the food photos of api/food.js against the pretend server (tools/pretend.js). No network, no money.
 process.env.PORT = process.env.PORT || '5191'; process.env.CLAUDE_MS = '5';
 const P = require('./pretend.js'), T = require('../api/tape.js').parts, H = P.HERE;
 let bad = 0, good = 0;
@@ -83,6 +83,16 @@ const lines = n => Array.from({ length: n }, (_, i) => [i * 9, i * 9 + 8, SAY[i 
   ok('only your own lessons', (await say('find_lessons', { from: '2027-01-01', to: '2027-01-31' }, 'cd'.repeat(24))).startsWith('No recorded') && (await call('read_lessons', { ids: [id] }, 'cd'.repeat(24))).isError);
   ok('junk ids', (await call('read_lessons', { ids: ['../x', id + '"),key=eq.x'] })).isError && (await call('save_notes', { id: 'x', title: 'a', points: [], keep: [] })).isError);
   ok('no such tool', (await rpc('tools/call', { name: 'constructor', arguments: {} })).j.error.code === -32602);
+
+  /* Tank's food: a photo of the plate, and typed food (api/food.js) */
+  const JPG = Buffer.from('x'.repeat(300)).toString('base64'), C = await sign('c@test.local', 'C'), tok = u => u.h.Authorization.slice(7), food = b => post('/api/food', b);
+  put('ai:tape-spent', { a: { usd: 1 } }); let c3 = P.calls();
+  ok('photo: signed out', (await food({ image: JPG, token: 'nope' })).j.error === 'auth'); ok('photo: not switched on', (await food({ image: JPG, token: tok(C) })).j.error === 'not-allowed');
+  ok('photo: too big, or not a photo', (await food({ image: 'A'.repeat(4000001), token: tok(A) })).j.error === 'empty' && (await food({ image: '<svg>'.repeat(60), token: tok(A) })).j.error === 'empty' && P.calls() === c3);
+  r = await food({ image: JPG, token: tok(A) }); ok('photo', r.j.ok && r.j.items.length === 3 && r.j.items[0].kcal === 280 && r.j.items[0].qty_desc === '1 breast' && P.calls() === c3 + 1, r.j);
+  ok('photo: from the same money', Object.values(row('ai:tape-spent')).some(v => v.what === 'tank-photo' && v.usd > 0 && v.usd < 0.09), row('ai:tape-spent'));
+  put('ai:tape-spent', { a: { usd: 5 } }); c3 = P.calls(); ok('photo: money used up', (await food({ image: JPG, token: tok(A) })).j.error === 'budget' && P.calls() === c3);
+  r = await food({ text: '2 eggs and toast', token: tok(A) }); ok('typed food', r.j.ok && r.j.items.length === 2 && r.j.items[0].qty_desc === '2', r.j); ok('typed food: signed out', (await food({ text: 'egg' })).j.error === 'auth');
   console.error = err;
   console.log(`${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('crash', e); process.exit(1); });

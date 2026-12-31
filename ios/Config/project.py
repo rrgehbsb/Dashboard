@@ -21,7 +21,10 @@ APPS = [
         "NSSupportsLiveActivities": "YES",
         "NSMicrophoneUsageDescription": "Records your lessons. The sound stays on this phone.",
     }, speech=True),
-    dict(name="Tank", id="tank", plist={"NSSupportsLiveActivities": "YES"}, speech=False),
+    dict(name="Tank", id="tank", plist={
+        "NSSupportsLiveActivities": "YES",
+        "NSCameraUsageDescription": "Looks at your plate, or reads a barcode, to work out what’s in your food.",
+    }, speech=False),
 ]
 # Kit = every app and widget. TickBoth = Tick and its widgets, and so on.
 FOLDERS = ["Kit"] + [f for a in APPS for f in (a["name"], a["name"] + "Both", a["name"] + "Widget")]
