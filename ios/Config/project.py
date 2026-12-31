@@ -91,7 +91,7 @@ for a in APPS:
     n, i, w = a["name"], "io.github.rrgehbsb." + a["id"], a["name"] + "Widget"
     ex = {"ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon", "CODE_SIGN_ENTITLEMENTS": "Config/App.entitlements", "ENABLE_PREVIEWS": "YES",
           "INFOPLIST_FILE": f"Config/{n}-Info.plist", "INFOPLIST_KEY_CFBundleDisplayName": n, "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
-          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES", "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait"}
+          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES", "INFOPLIST_KEY_UIUserInterfaceStyle": "Dark", "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait"}
     ex.update({"INFOPLIST_KEY_" + k: v for k, v in a["plist"].items()})
     if a["speech"]: ex["OTHER_LDFLAGS"] = "$(inherited) -lc++"
     target(n, i, ["Kit", n + "Both", n], "app", ex, deps=[w + "Extension"], speech=a["speech"])
