@@ -209,8 +209,11 @@ struct DayRuler: View {
             let near = min(1, max(0, (px - Look.side - 6) / 26))
             var c = ctx
             c.opacity = near * (Double(b.start) < now ? 0.4 : 0.92)
-            c.draw(t, at: CGPoint(x: px - 1, y: 84 - shape.height(b) - 16), anchor: .leading)
-            if near > 0.2 { free = px + t.measure(in: CGSize(width: 400, height: 30)).width + 14 }
+            // above whatever stands under the words, not just above its own marks
+            let w = t.measure(in: CGSize(width: 400, height: 30)).width
+            let tall = stride(from: b.start / 5 * 5, through: b.start + Int(w / per), by: 5).map { shape.level($0).height }.max() ?? 0
+            c.draw(t, at: CGPoint(x: px - 1, y: 84 - max(tall, shape.height(b)) - 16), anchor: .leading)
+            if near > 0.2 { free = px + w + 14 }
         }
     }
 }
@@ -228,15 +231,16 @@ struct DayShape {
             if p.times != nil { lessons += Moments.lessons(app, p.dk).map { ($0.start + off, $0.end + off) } }
         }
     }
-    func height(_ b: Block) -> CGFloat {
-        switch b.kind { case .school: 40; case .routine: 34; case .study: 28; case .task: 24; case .tripTo, .tripHome: 20; case .sleep, .wake: 10 }
+    func level(_ b: Block) -> Level {
+        switch b.kind { case .school: .school; case .routine: .routine; case .study: .study; case .task: .task; case .tripTo, .tripHome: .trip; case .sleep, .wake: .sleep }
     }
-    func mark(_ m: Int) -> Mark {
-        let hour = m % 60 == 0
+    func level(_ m: Int) -> Level {
         guard let b = blocks.filter({ $0.kind != .wake && $0.kind != .sleep && $0.start - 2 <= m && m < $0.end - 2 }).min(by: { ($0.end - $0.start) < ($1.end - $1.start) }) else {
-            return Mark(height: hour ? 14 : 8, opacity: hour ? 0.5 : 0.28)
+            return m % 60 == 0 ? .hour : .free
         }
-        if b.kind == .school, !lessons.isEmpty, !lessons.contains(where: { $0.0 - 2 <= m && m < $0.1 - 2 }) { return Mark(height: 16, opacity: 0.6) } // a break
-        return Mark(height: height(b), opacity: 0.95)
+        if b.kind == .school, !lessons.isEmpty, !lessons.contains(where: { $0.0 - 2 <= m && m < $0.1 - 2 }) { return .rest } // a break
+        return level(b)
     }
+    func height(_ b: Block) -> CGFloat { level(b).height }
+    func mark(_ m: Int) -> Mark { let l = level(m); return Mark(height: l.height, opacity: l.opacity) }
 }

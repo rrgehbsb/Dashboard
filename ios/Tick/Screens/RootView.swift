@@ -9,6 +9,11 @@ struct RootView: View {
             else { SignInView(app: "Tick", line: "Your day, to the minute.") { try await app.signIn(email: $0, password: $1) } create: { try await app.signUp(name: $0, email: $1, password: $2) } }
         }
         .task { await app.wake() }
+        // every change reaches the Home Screen too
+        .onChange(of: "\(app.dash?.rev ?? 0) \(app.schoolRow?.rev ?? 0) \(app.settingsRow?.rev ?? 0)") { Snap.soon(app) }
+        .onOpenURL { u in
+            if u.host() == "add" { app.addOpen = true }
+        }
     }
 }
 

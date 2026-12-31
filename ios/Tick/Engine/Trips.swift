@@ -1,10 +1,11 @@
 import ActivityKit
 import Foundation
+import UIKit
 import UserNotifications
 
 /// The lock-screen countdown (Live Activity) and the "leave soon" reminders.
-/// Free Apple accounts can't send pushes, so: the countdown ticks on its own once it's
-/// started, and reminders are scheduled on the phone ahead of time.
+/// Free Apple accounts can't send pushes, so everything is planned on the phone ahead of time:
+/// the next four trips' countdowns start by themselves, and so do the reminders.
 @MainActor
 enum Trips {
     static var notificationsOn: Bool {
@@ -13,49 +14,83 @@ enum Trips {
     }
 
     static func update(_ app: AppModel) {
-        let today = IL.today
-        let p = app.plan(today)
-        let now = IL.nowMin
-        // the trip on now or within the next 2 hours
+        let today = IL.today, now = IL.nowMin
+        // the trip that's on, or about to start
         var active: (DayPlan.Block, TripPlan)? = nil
-        for b in p.blocks {
+        for b in app.plan(today).blocks {
             guard let tp = b.trip, !app.doneBlocks.contains(today + "|" + b.id) else { continue }
-            if now < tp.pick.arrive && tp.pick.leave - now <= 120 { active = (b, tp); break }
+            if now < tp.pick.arrive && now >= tp.pick.leave - early(tp) { active = (b, tp); break }
         }
-        if let (b, tp) = active { show(app, b, tp, riding: app.doneBlocks.contains(today + "|ride-" + b.id) || now >= tp.pick.leave) }
-        else { endAll() }
+        // and the next ones: iOS puts those on the lock screen by itself when it's time,
+        // even if Tick isn't opened for days
+        var later: [TripPlan] = []
+        for i in 0..<4 {
+            let dk = IL.add(today, i)
+            for t in [app.morning(dk), app.afternoon(dk)].compactMap({ $0 }) where later.count < 4 {
+                if t.dk == active?.1.dk && t.dir == active?.1.dir { continue }
+                if IL.date(dk, t.pick.leave - early(t)) > IL.now { later.append(t) }
+            }
+        }
+        sync(app, active: active.map { ($0.1, app.doneBlocks.contains(today + "|ride-" + $0.0.id) || now >= $0.1.pick.leave) }, later: later)
         if !app.demo { schedule(app) }
     }
 
-    private static func content(_ app: AppModel, _ tp: TripPlan, riding: Bool) -> TripAttributes.ContentState {
+    /// How long before leaving it shows up: 45 minutes in the morning, 20 before going home.
+    private static func early(_ t: TripPlan) -> Int { t.dir == "to" ? 45 : 20 }
+
+    private static func content(_ app: AppModel, _ tp: TripPlan, riding: Bool, from: Date? = nil) -> TripAttributes.ContentState {
+        let tapped = app.doneBlocks.contains(tp.dk + "|ride-" + tp.dir)
         let w = tp.pick, to = tp.dir == "to"
-        let legs = w.legs(tp.dir, walk: app.commute.walk1)
-        let steps = legs.filter { $0.kind != .walk }.map {
-            TripAttributes.Step(at: IL.date(tp.dk, $0.at), name: $0.kind == .train ? "Train" : $0.name, icon: $0.kind == .train ? "tram.fill" : "bus.fill")
+        let at = { (m: Int) -> Date in IL.real(IL.date(tp.dk, m)) }
+        let steps = w.legs(tp.dir, walk: app.commute.walk1).filter { $0.kind != .walk }.map {
+            TripAttributes.Step(at: at($0.at), name: $0.kind == .train ? "Train" : $0.name, icon: $0.kind == .train ? "tram.fill" : "bus.fill")
         }
-        let leave = IL.date(tp.dk, w.leave)
-        let s = TripAttributes.ContentState(stage: riding ? "riding" : "leave", target: leave, from: max(leave.addingTimeInterval(-3600), min(IL.now, leave)),
-                                            lead: "Leave in", steps: steps, arrive: IL.date(tp.dk, w.arrive), place: to ? "school" : "home")
-        return riding ? s.moved(to: IL.now) : s
+        let leave = at(w.leave)
+        let s = TripAttributes.ContentState(stage: riding ? "riding" : "leave", target: leave, from: from ?? min(Date(), leave),
+                                            lead: "Leave in", steps: steps, arrive: at(w.arrive), place: to ? "school" : "home", shift: IL.shift)
+        return riding ? (tapped ? s.aboard : s).moved(to: Date()) : s
     }
 
-    private static func show(_ app: AppModel, _ b: DayPlan.Block, _ tp: TripPlan, riding: Bool) {
+    private static func sync(_ app: AppModel, active: (TripPlan, Bool)?, later: [TripPlan]) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        var s = content(app, tp, riding: riding)
-        let stale = s.arrive.addingTimeInterval(10 * 60)
-        if let a = Activity<TripAttributes>.activities.first(where: { $0.attributes.trip == tp.dir }) {
-            // "On my way" on the lock screen already switched it to riding: keep that
-            if a.content.state.stage == "riding" && s.stage == "leave" { s = content(app, tp, riding: true) }
-            if !same(a.content.state, s) { Task { await a.update(ActivityContent(state: s, staleDate: stale)) } }
-        } else {
-            for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-            _ = try? Activity.request(attributes: TripAttributes(trip: tp.dir), content: ActivityContent(state: s, staleDate: stale), pushType: nil)
+        var have = Activity<TripAttributes>.activities.filter { $0.activityState != .dismissed && $0.activityState != .ended }
+        func take(_ t: TripPlan) -> Activity<TripAttributes>? {
+            guard let i = have.firstIndex(where: { $0.attributes.trip == t.dir && $0.attributes.day == t.dk }) else { return nil }
+            return have.remove(at: i)
         }
+        let old = have
+        if let (t, riding) = active {
+            var s = content(app, t, riding: riding)
+            if let a = take(t), a.activityState != .pending {
+                // "On the bus" on the lock screen already moved it on: keep that
+                if a.content.state.stage == "riding" && s.stage == "leave" { s = content(app, t, riding: true) }
+                if !same(a.content.state, s) { Task { await a.update(ActivityContent(state: s, staleDate: s.target)) } }
+            } else {
+                for a in old where a.attributes.trip == t.dir && a.attributes.day == t.dk { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+                _ = try? Activity.request(attributes: TripAttributes(trip: t.dir, day: t.dk), content: ActivityContent(state: s, staleDate: s.target), pushType: nil)
+            }
+        }
+        // only while Tick is open: iOS doesn't let an app plan these from the background
+        guard UIApplication.shared.applicationState != .background else { return }
+        for t in later {
+            let start = IL.real(IL.date(t.dk, t.pick.leave - early(t)))
+            let s = content(app, t, riding: false, from: start)
+            if let a = take(t) {
+                if same(a.content.state, s) { continue }
+                Task { await a.end(nil, dismissalPolicy: .immediate) }
+            }
+            let bus = s.steps.first
+            let alert = AlertConfiguration(title: t.dir == "to" ? "Leave in \(early(t)) minutes" : "Leave school in \(early(t)) minutes",
+                                           body: "\(bus?.name ?? "Train") at \(IL.hhmm(t.pick.legs(t.dir, walk: app.commute.walk1).first { $0.kind != .walk }?.at ?? t.pick.leave)).", sound: .named("quiet.caf"))
+            _ = try? Activity.request(attributes: TripAttributes(trip: t.dir, day: t.dk), content: ActivityContent(state: s, staleDate: s.target), pushType: nil,
+                                      style: .standard, alertConfiguration: alert, start: start)
+        }
+        for a in have { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     /// Only what you'd see counts as a change (the ruler keeps the start it began with).
     private static func same(_ a: TripAttributes.ContentState, _ b: TripAttributes.ContentState) -> Bool {
-        a.stage == b.stage && a.target == b.target && a.lead == b.lead && a.arrive == b.arrive && a.steps == b.steps
+        a.stage == b.stage && abs(a.target.timeIntervalSince(b.target)) < 2 && a.lead == b.lead && abs(a.arrive.timeIntervalSince(b.arrive)) < 2 && a.steps.map(\.name) == b.steps.map(\.name)
     }
 
     static func endAll() {

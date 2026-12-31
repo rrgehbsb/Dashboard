@@ -106,11 +106,17 @@ final class Supa {
     /// Take over a sign-in one of the other apps made or renewed. Returns false when the
     /// phone has no sign-in at all any more (signed out in another app).
     @discardableResult
-    func adopt() -> Bool {
-        guard let k = Keychain.load() else { return false }
-        if session?.uid != k.uid || k.expires > (session?.expires ?? 0) { session = k }
-        return true
+    func adopt() -> Shared {
+        let was = session?.uid
+        if let k = Keychain.load() {
+            if was != k.uid || k.expires > (session?.expires ?? 0) { session = k }
+            return was == k.uid ? .same : .signedIn
+        }
+        guard was != nil, Keychain.isEmpty else { return .same }
+        session = nil
+        return .signedOut
     }
+    enum Shared { case same, signedIn, signedOut }
 
     /// A token that's good for at least another minute (refreshed if needed).
     func validToken() async throws -> String {
@@ -269,6 +275,10 @@ enum Keychain {
         save(s) // move the old one over, once
         SecItemDelete(q(old) as CFDictionary)
         return s
+    }
+    /// Really signed out (not just locked, or a hiccup).
+    static var isEmpty: Bool {
+        SecItemCopyMatching(q(service) as CFDictionary, nil) == errSecItemNotFound && SecItemCopyMatching(q(old) as CFDictionary, nil) == errSecItemNotFound
     }
     private static func read(_ s: String) -> Supa.Session? {
         var r = q(s)

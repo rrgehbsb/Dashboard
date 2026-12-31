@@ -23,8 +23,10 @@ struct TripAttributes: ActivityAttributes {
         var steps: [Step]
         var arrive: Date
         var place: String // "school" / "home"
+        var shift: Double = 0 // only when testing with a pretend time
     }
     var trip: String // "to" or "home"
+    var day: String  // "2027-01-04"
 }
 
 /// The button on the lock screen: switches the countdown to the next step of the trip.
@@ -36,22 +38,37 @@ struct OnMyWayIntent: LiveActivityIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "tick.onMyWayAt")
-        for a in Activity<TripAttributes>.activities {
-            var s = a.content.state
-            guard s.stage == "leave" else { continue }
-            s.stage = "riding"
-            s = s.moved(to: Date())
-            await a.update(ActivityContent(state: s, staleDate: s.arrive.addingTimeInterval(15 * 60)))
+        for a in Activity<TripAttributes>.activities where a.activityState == .active || a.activityState == .stale {
+            guard a.content.state.stage == "leave" else { continue }
+            let s = a.content.state.aboard.moved(to: Date())
+            await a.update(ActivityContent(state: s, staleDate: s.target))
         }
+        await FromWidget.riding?() // friends see it too
         return .result()
     }
 }
 
 extension TripAttributes.ContentState {
+    /// Nobody touched it and its time passed (no app is running then): count to the end of
+    /// the trip, which stays right all the way.
+    var onItsOwn: Self {
+        var s = self
+        s.stage = "riding"
+        s.steps = steps.filter { $0.at >= target }
+        s.from = target; s.target = arrive
+        s.lead = "\(place.prefix(1).uppercased() + place.dropFirst()) in"
+        return s
+    }
+    /// "On the bus": that bus isn't something to wait for any more.
+    var aboard: Self {
+        var s = self
+        if place == "school", let f = s.steps.first, f.icon == "bus.fill", s.steps.count > 1, f.at.timeIntervalSinceNow > -60 { s.steps.removeFirst() }
+        return s
+    }
     /// The next step from this moment on.
     func moved(to now: Date) -> Self {
         var s = self
+        s.stage = "riding"
         s.steps = steps.filter { $0.at > now }
         guard let n = s.steps.first else { s.lead = "\(place.prefix(1).uppercased() + place.dropFirst()) in"; s.target = arrive; return s }
         s.from = now

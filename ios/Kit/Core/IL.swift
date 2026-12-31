@@ -13,7 +13,8 @@ enum IL {
         return c
     }()
 
-    /// For testing: launch with `-fakeNow 2026-12-21T06:40` to pretend it's that time.
+    /// For testing: launch with `-fakeNow 2026-12-21T06:40` to pretend it's that time
+    /// (`-fakeSpeed 15` lets a pretend morning pass 15 times faster).
     static let fakeStart: (Date, Date)? = {
         guard let s = UserDefaults.standard.string(forKey: "fakeNow"), !s.isEmpty else { return nil }
         let f = DateFormatter()
@@ -24,9 +25,15 @@ enum IL {
         return (d, Date())
     }()
     static var now: Date {
-        if let (fake, real) = fakeStart { return fake.addingTimeInterval(Date().timeIntervalSince(real)) }
+        if let (fake, real) = fakeStart { return fake.addingTimeInterval(Date().timeIntervalSince(real) * fakeSpeed) }
         return Date()
     }
+    private static let fakeSpeed: Double = { let v = UserDefaults.standard.double(forKey: "fakeSpeed"); return v > 0 ? v : 1 }()
+
+    /// With a pretend time: how far it is ahead of the real clock (widgets and the lock screen
+    /// always count on the real one).
+    static var shift: Double { fakeStart == nil ? 0 : now.timeIntervalSinceNow }
+    static func real(_ d: Date) -> Date { d.addingTimeInterval(-shift) }
 
     private static let dkFmt: DateFormatter = {
         let f = DateFormatter()
@@ -53,6 +60,7 @@ enum IL {
         let c = cal.dateComponents([.hour, .minute], from: d)
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
+    static func seconds(_ d: Date) -> Double { d.timeIntervalSince(cal.startOfDay(for: d)) }
     static var nowMin: Int { minutes(now) }
     /// Seconds since midnight (for mm:ss countdowns)
     static var nowSec: Double {

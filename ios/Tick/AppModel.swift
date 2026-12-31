@@ -78,11 +78,13 @@ final class AppModel {
             friends.reset()
             signedIn = false
             Trips.endAll()
+            Snap.clear()
         }
     }
 
     /// App opened / came back: fetch everything, carry over unfinished to-dos.
     func wake() async {
+        sharedSignIn()
         guard signedIn || demo else { return }
         if !demo, !(await supa.accountExists()) { accountGone(); return }
         async let a: Void = transit.load()
@@ -93,8 +95,23 @@ final class AppModel {
         if !demo, needsSetup { setupOpen = true }
         await school.load(cls: schoolSettings.cls)
         refreshTrips()
+        RideWatch.shared.refresh() // the stop's place comes with the timetable
         Task { await friends.load(self) }
         startPolling()
+    }
+
+    /// Tick, Tape and Tank share one sign-in: signing in (or out) in one does it in all.
+    private func sharedSignIn() {
+        guard !demo else { return }
+        switch supa.adopt() {
+        case .same: if !signedIn, supa.session != nil { startRows() }
+        case .signedIn: friends.reset(); startRows()
+        case .signedOut:
+            pollTask?.cancel()
+            dash = nil; schoolRow = nil; settingsRow = nil
+            friends.reset(); signedIn = false
+            Trips.endAll(); Snap.clear()
+        }
     }
 
     /// The account was deleted (or its sign-in can't be renewed): back to the sign-in
@@ -109,6 +126,7 @@ final class AppModel {
         doneBlocks = []
         undo = nil
         Trips.endAll()
+        Snap.clear()
         if let uid {
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("rows/\(uid)", isDirectory: true)
             try? FileManager.default.removeItem(at: dir)
@@ -119,6 +137,24 @@ final class AppModel {
         pollTask?.cancel()
         Task { await flushAll() }
         refreshTrips()
+        Snap.write(self)
+        if !demo { Snap.planRefresh() }
+    }
+
+    /// iOS woke Tick for a moment to stay fresh: new timetable, new widgets.
+    func refreshQuietly() async {
+        Snap.planRefresh()
+        sharedSignIn()
+        guard signedIn else { return }
+        async let a: Void = transit.load()
+        async let b: Void = pullAll()
+        _ = await (a, b)
+        rollover()
+        await school.load(cls: schoolSettings.cls)
+        refreshTrips()
+        RideWatch.shared.refresh()
+        Snap.write(self)
+        await flushAll()
     }
 
     private func pullAll() async {
@@ -132,6 +168,7 @@ final class AppModel {
     private func flushAll() async {
         await dash?.flush(); await schoolRow?.flush(); await settingsRow?.flush()
     }
+    func saveNow() async { await flushAll() }
 
     private func startPolling() {
         pollTask?.cancel()
@@ -161,7 +198,7 @@ final class AppModel {
     func setName(_ n: String) { settingsRow?.set("name", .str(n)) }
 
     var commute: CommuteCfg { CommuteCfg(schoolRow?.get(CommuteCfg.key)) }
-    func setCommute(_ c: CommuteCfg) { var c = c; c.setup = true; schoolRow?.set(CommuteCfg.key, c.json) }
+    func setCommute(_ c: CommuteCfg) { var c = c; c.setup = true; schoolRow?.set(CommuteCfg.key, c.json); RideWatch.shared.refresh() }
 
     var schoolSettings: School.Settings { School.Settings(schoolRow?.get(School.Settings.key)) }
     func setSchoolSettings(_ s: School.Settings) {
@@ -498,6 +535,7 @@ final class AppModel {
     func refreshTrips() {
         guard signedIn || demo else { return }
         Trips.update(self)
+        Snap.soon(self)
     }
 
     // MARK: undo
@@ -529,6 +567,7 @@ final class AppModel {
     // MARK: demo (launch with -demo YES: sample data, nothing saved)
 
     private func startDemo() {
+        doneBlocks = []
         let t = IL.today, tm = IL.add(t, 1)
         dash = CloudRow(area: "dashboard", supa: nil, demo: [
             "goals:" + t: .arr([
@@ -543,14 +582,14 @@ final class AppModel {
         ])
         let wd = (0...6).map { IL.add(t, $0) }
         schoolRow = CloudRow(area: "school", supa: nil, demo: [
-            CommuteCfg.key: .obj(["setup": true, "legs": .obj(["walk1": 3, "buffer": 5]), "home": .obj(["lines": .arr(["71", "72", "73", "74"]), "stop": "32679"])]),
-            School.Settings.key: .obj(["cls": "11-3", "trip": true, "lateMin": 15, "lateAll": false]),
+            CommuteCfg.key: .obj(["setup": true, "legs": .obj(["walk1": 3, "buffer": 5]), "home": .obj(["lines": .arr(["71", "72", "73", "74"]), "stop": "32656"])]),
+            School.Settings.key: .obj(["cls": "11-3", "trip": true, "lateMin": 15, "lateAll": false, "mine": .arr(["מתמטיקה", "מדעי המחשב"])]),
             "dashboard:school:v1:subjects": .arr([.obj(["id": "m", "name": "Math"])]),
             "dashboard:school:v1:tests": .arr([.obj(["id": "t1", "subjectId": "m", "name": "Math test", "testDate": .str(wd.first { IL.weekday($0) == 4 && $0 > t } ?? IL.add(t, 3))])]),
             "dashboard:school:v1:assignments": .arr([.obj(["id": "a1", "subjectId": "m", "title": "Worksheet 4", "dueDate": .str(IL.add(t, 2)), "status": "Not started"])]
                 + (UserDefaults.standard.bool(forKey: "late") ? [.obj(["id": "a0", "title": "History essay", "dueDate": .str(IL.add(t, -1)), "status": "Not started"])] : []))
         ])
-        settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom", "shareTrip": true,
+        settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Sam", "shareTrip": true, RideWatch.key: .bool(UserDefaults.standard.bool(forKey: "autoRide")),
             Routine.key: .arr([
                 .obj(["id": "r1", "name": "Volleyball practice", "days": .arr([0, 2]), "start": "20:00", "end": "21:30", "on": true]),
                 .obj(["id": "r2", "name": "FRC", "days": .arr([2]), "start": "14:40", "end": "17:40", "on": true]),
@@ -561,7 +600,7 @@ final class AppModel {
             // -demoNew YES: a brand-new account (empty), to test the first-open questions
             dash = CloudRow(area: "dashboard", supa: nil, demo: [:])
             schoolRow = CloudRow(area: "school", supa: nil, demo: [:])
-                    settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom"])
+                    settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Sam"])
             friends.markEmptyDemo()
         }
     }

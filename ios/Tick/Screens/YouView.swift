@@ -115,26 +115,42 @@ private func picked(_ s: School.Settings, _ g: String) -> Bool { s.mine.contains
 
 // MARK: the three pickers (used in You and on the first open)
 
+/// Every class of the school, one row per grade.
 struct ClassGrid: View {
     var picked: (String) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
+    private var grades: [[(id: String, name: String)]] {
+        var out: [(g: String, l: [(id: String, name: String)])] = []
+        for c in app.school.classes {
+            let g = String(c.id.prefix { $0 != "-" })
+            if out.last?.g == g { out[out.count - 1].l.append(c) } else { out.append((g, [c])) }
+        }
+        return out.map(\.l)
+    }
     var body: some View {
-        if app.school.classes.isEmpty { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .leading), count: 4), spacing: 0) {
-            ForEach(app.school.classes, id: \.id) { c in
-                let on = c.id == app.schoolSettings.cls
-                Button {
-                    Buzz.tap()
-                    var s = app.schoolSettings
-                    if s.cls != c.id { s.cls = c.id; s.mine = []; app.setSchoolSettings(s) }
-                    picked(c.id)
-                } label: {
-                    Text("\u{2068}\(c.name)\u{2069}").face(.lead, on ? .semibold : .regular).foregroundStyle(on || app.schoolSettings.cls == nil ? pal.ink : pal.dim)
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(PressRow())
+        let rows = grades, wide = max(4, rows.map(\.count).max() ?? 4)
+        if rows.isEmpty { ProgressView().tint(pal.dim).frame(maxWidth: .infinity, minHeight: 200) }
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(rows, id: \.first!.id) { row in
+                GridRow {
+                    ForEach(row, id: \.id) { c in one(c) }
+                    ForEach(row.count..<max(row.count, wide), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity).frame(height: 1).gridCellUnsizedAxes(.vertical) }
+                }
             }
         }
+    }
+    private func one(_ c: (id: String, name: String)) -> some View {
+        let on = c.id == app.schoolSettings.cls
+        return Button {
+            Buzz.tap()
+            var s = app.schoolSettings
+            if s.cls != c.id { s.cls = c.id; s.mine = []; app.setSchoolSettings(s) }
+            picked(c.id)
+        } label: {
+            Text("\u{2068}\(c.name)\u{2069}").face(.lead, on ? .semibold : .regular).foregroundStyle(on || app.schoolSettings.cls == nil ? pal.ink : pal.dim)
+                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(PressRow())
     }
 }
 

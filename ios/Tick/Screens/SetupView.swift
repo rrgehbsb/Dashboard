@@ -29,7 +29,6 @@ struct SetupFlow: View {
                             Button("I’m not at this school") { app.skipSetup(); app.setupOpen = false }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56)
                         case .groups:
                             GroupTicks()
-                            Button("Next") { go(.stop) }.buttonStyle(MainButton()).padding(.top, 20)
                         case .stop:
                             StopSearch { go(.late) }
                             Button("I don’t take the bus") { var c = app.commute; c.setup = true; app.setCommute(c); go(.late) }.face(.body).foregroundStyle(pal.faint).frame(minHeight: 56)
@@ -48,6 +47,15 @@ struct SetupFlow: View {
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .safeAreaBar(edge: .bottom) {
+                // the list of groups is long: its button stays in reach
+                if step == .groups {
+                    Button(app.schoolSettings.mine.isEmpty ? "None of these" : "Next") { go(.stop) }
+                        .buttonStyle(MainButton()).padding(.horizontal, Look.side).padding(.vertical, 8)
+                        .transition(.opacity)
+                }
+            }
         }
         .foregroundStyle(pal.ink)
         .task {

@@ -89,7 +89,7 @@ enum Moments {
             let next = nextTrip(app, after: dk) ?? "Nothing early tomorrow."
             if now >= b.start {
                 if let w = app.morning(IL.add(dk, 1))?.pick { return Moment(lead: "Sleep. Leave at", clock: w.leave, line: busLine(w)) }
-                return Moment(lead: "Time to sleep", clock: now, line: next)
+                return Moment(lead: "Time to sleep", clock: b.start, line: next)
             }
             return Moment(lead: "Sleep at", clock: b.start, line: next)
         case .wake: return tomorrow(app, dk)
@@ -100,7 +100,7 @@ enum Moments {
         guard let tp = b.trip else { return Moment(lead: b.name, clock: b.start) }
         let w = tp.pick, to = tp.dir == "to", now = Int(sec / 60)
         let left = { (m: Int) -> Double in Double(m * 60) - sec }
-        let riding = app.doneBlocks.contains(dk + "|ride-" + b.id) || now >= w.leave
+        let tapped = app.doneBlocks.contains(dk + "|ride-" + b.id), riding = tapped || now >= w.leave
         let there = to ? "at school \(IL.hhmm(w.arrive))" : "home \(IL.hhmm(w.arrive))"
         guard riding else {
             var m = Moment(lead: to ? "Leave at" : "Leave school at", clock: w.leave, trip: tp.dir)
@@ -118,9 +118,12 @@ enum Moments {
             return m
         }
         // on the way: always counting to the next thing you have to do
-        let legs = w.legs(tp.dir, walk: app.commute.walk1)
+        var legs = w.legs(tp.dir, walk: app.commute.walk1)
+        // you said you're on the bus: nothing to wait for till the train
+        let aboard = tapped && to ? legs.first { $0.kind == .bus && $0.at == w.bus?.at } : nil
+        if let a = aboard, a.at > now { legs.removeAll { $0 == a } }
         if let l = legs.first(where: { $0.kind != .walk && $0.at * 60 > Int(sec) }) {
-            let on = legs.first { $0.kind == .bus && $0.at * 60 <= Int(sec) && Int(sec) < $0.end * 60 }
+            let on = legs.first { $0.kind == .bus && $0.at * 60 <= Int(sec) && Int(sec) < $0.end * 60 } ?? (aboard.map { $0.at > now ? $0 : nil } ?? nil)
             let name = l.kind == .train ? "Train" : l.name
             let line = (on.map { "\($0.name) gets there \(IL.hhmm($0.end)). " } ?? "") + cap(there) + "."
             // riding a train with a bus after it: first you have to get off
@@ -197,7 +200,7 @@ enum Moments {
             guard !p.items.isEmpty, p.status != "cancelled", let s = IL.tm(p.start), let e = IL.tm(p.end) else { return nil }
             var seen = [String]()
             for i in p.items { let n = Subjects.name(i.subject); if !seen.contains(n) { seen.append(n) } }
-            return Lesson(start: s, end: e, name: seen.prefix(2).joined(separator: " or "), changed: p.status == "changed" || p.status == "added")
+            return Lesson(start: s, end: e, name: seen.sorted().prefix(2).enumerated().map { $0 == 0 ? $1 : lowFirst($1) }.joined(separator: " or "), changed: p.status == "changed" || p.status == "added")
         }
     }
     private static func firstLesson(_ app: AppModel, _ dk: String) -> String {

@@ -163,7 +163,7 @@ struct DaySheet: View {
                             Spacer(minLength: 0)
                             Text("off").face(.body).foregroundStyle(pal.ink)
                         } else {
-                            Text(p.items.map { Subjects.name($0.subject) }.joined(separator: " or ")).face(.body).fixedSize(horizontal: false, vertical: true)
+                            Text(Array(Set(p.items.map { Subjects.name($0.subject) })).sorted().enumerated().map { $0 == 0 ? $1 : lowFirst($1) }.joined(separator: " or ")).face(.body).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             if p.status == "changed" || p.status == "added" { Text(p.status == "added" ? "added" : "changed").face(.body).foregroundStyle(pal.dim) }
                         }

@@ -18,7 +18,7 @@ struct AddSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             TextField("", text: $text, prompt: Text("Math test Thursday").foregroundStyle(pal.hair), axis: .vertical)
                 .face(.title).lineLimit(1...3)
-                .focused($focus).submitLabel(.done)
+                .focused($focus).submitLabel(.return)
                 .onChange(of: text) { _, t in
                     if t.contains("\n") { text = t.replacingOccurrences(of: "\n", with: ""); save(stay: true); return }
                     follow()
@@ -77,7 +77,9 @@ struct AddSheet: View {
     private func label(_ u: Int) -> String? {
         if u == 0 { return "Today" }
         let dk = IL.add(IL.today, u)
-        if u < 14 { return u % 2 == 0 ? "\(IL.dayShort[IL.weekday(dk)]) \(IL.dayNum(dk))" : nil }
+        let short = "\(IL.dayShort[IL.weekday(dk)]) \(IL.dayNum(dk))"
+        if u == 11 { return IL.weekday(dk) == 0 ? short : nil }
+        if u < 12 { return u % 2 == 0 && !(u == 10 && IL.weekday(IL.add(dk, 1)) == 0) ? short : nil }
         return IL.weekday(dk) == 0 ? "\(IL.dayNum(dk)) \(IL.monthShort[IL.month(dk) - 1])" : nil
     }
     private func save(stay: Bool) {

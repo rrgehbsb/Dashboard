@@ -1616,7 +1616,7 @@ function demoRows() {
   const t = T.todayKey(), tm = T.addDays(t, 1), thu = [1, 2, 3, 4, 5, 6, 7].map(i => T.addDays(t, i)).find(k => T.weekday(k) === 4);
   return {
     dashboard: { ['goals:' + t]: [{ text: 'Text Dan about the servo', done: false }, { text: 'Charge laptop for FRC', done: true }, { text: 'Return the library book', done: false, carriedFrom: T.addDays(t, -2) }, { text: 'Ask mom about Friday', done: false }, { text: 'Coding: finish the Arduino timer', done: false, at: '20:30' }, { text: 'Order the new soldering tip', done: false }], ['goals:' + tm]: [{ text: 'Bio worksheet', done: false }] },
-    school: { [C.KEY]: { setup: true, legs: { walk1: 3, buffer: 5, bus1: 30 }, home: { lines: ['71', '72', '73', '74'], stop: '32679' }, hz: { mode: 'auto', prefer: 'auto' }, days: {} },
+    school: { [C.KEY]: { setup: true, legs: { walk1: 3, buffer: 5, bus1: 30 }, home: { lines: ['71', '72', '73', '74'], stop: '32656' }, hz: { mode: 'auto', prefer: 'auto' }, days: {} },
       [TT.KEY]: { cls: '11-3', trip: true, lateMin: 15, lateAll: false }, 'dashboard:school:v1:subjects': [{ id: 'm', name: 'Math' }],
       'dashboard:school:v1:tests': [{ id: 't1', subjectId: 'm', name: 'Math test', testDate: thu }], 'dashboard:school:v1:assignments': [{ id: 'a1', subjectId: 'm', title: 'Worksheet 4', dueDate: T.addDays(t, 2), status: 'Not started' }].concat(T.Q.has('late') ? [{ id: 'a0', subjectId: null, title: 'History essay', dueDate: T.addDays(t, -1), status: 'Not started' }] : []) },
     settings: { name: 'Tom', shareTrip: true, tickRoutine: [
