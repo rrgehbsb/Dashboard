@@ -25,7 +25,7 @@ struct LockTapeView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(lead).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).minimumScaleFactor(0.7)
-                    number.font(.system(size: 60, weight: .medium)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.leading, -2).padding(.top, -4)
+                    number.font(.system(size: 60, weight: .semibold)).monospacedDigit().tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5).padding(.leading, -2).padding(.top, -4)
                 }
                 Spacer(minLength: 8)
                 button

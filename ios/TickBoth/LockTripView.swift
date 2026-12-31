@@ -22,7 +22,7 @@ struct LiveRuler: View {
 struct Countdown: View {
     let to: Date
     var size: CGFloat
-    var weight: Font.Weight = .medium
+    var weight: Font.Weight = .semibold
     var body: some View {
         Text(timerInterval: min(Date(), to)...to, countsDown: true)
             .font(.system(size: size, weight: weight)).monospacedDigit().tracking(-size * 0.04).lineLimit(1).minimumScaleFactor(0.5)
@@ -37,7 +37,7 @@ struct LockTripView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(state.lead).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                    if state.stage == "there" { Text(state.arrive.addingTimeInterval(state.shift), format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).font(.system(size: 60, weight: .medium)).monospacedDigit().tracking(-2.4).padding(.leading, -2).padding(.top, -4) }
+                    if state.stage == "there" { Text(state.arrive.addingTimeInterval(state.shift), format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).font(.system(size: 60, weight: .semibold)).monospacedDigit().tracking(-2.4).padding(.leading, -2).padding(.top, -4) }
                     else { Countdown(to: state.target, size: 60).padding(.leading, -2).padding(.top, -4) }
                 }
                 Spacer(minLength: 8)
@@ -45,7 +45,7 @@ struct LockTripView: View {
                     Button(intent: OnMyWayIntent()) {
                         Text(state.place == "school" ? "On the bus" : "On my way").font(.system(size: 15, weight: .semibold))
                             .padding(.horizontal, 16).frame(height: 40)
-                            .background(.white.opacity(0.16), in: .capsule)
+                            .foregroundStyle(.black).background(.white, in: .capsule)
                     }
                     .buttonStyle(.plain)
                 }

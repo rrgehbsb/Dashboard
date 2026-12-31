@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The rest as ruler marks that fill up by themselves.
+/// The rest as a bar that fills up by itself.
 struct RestBar: View {
     let from: Date
     let until: Date
@@ -45,10 +45,10 @@ struct LockTankView: View {
     var lead: String { resting ? "\(s.lift) in" : s.lift }
     @ViewBuilder func number(_ size: CGFloat) -> some View {
         if resting, let b = s.until {
-            Text(timerInterval: min(Date(), b)...b, countsDown: true).font(.system(size: size, weight: .medium)).monospacedDigit().tracking(-size * 0.04).lineLimit(1).minimumScaleFactor(0.5).padding(.leading, -2)
+            Text(timerInterval: min(Date(), b)...b, countsDown: true).font(.system(size: size, weight: .semibold)).monospacedDigit().tracking(-size * 0.04).lineLimit(1).minimumScaleFactor(0.5).padding(.leading, -2)
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(s.big).font(.system(size: size, weight: .medium)).monospacedDigit().tracking(-size * 0.04).lineLimit(1).padding(.leading, -2)
+                Text(s.big).font(.system(size: size, weight: .semibold)).monospacedDigit().tracking(-size * 0.04).lineLimit(1).padding(.leading, -2)
                 Text(s.unit).font(.system(size: max(13, size * 0.3), weight: .medium)).foregroundStyle(.white.opacity(0.46)).lineLimit(1)
             }
             .minimumScaleFactor(0.5)

@@ -136,7 +136,7 @@ struct TapeLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(v.lead).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).fixedSize()
-                        v.number.font(.system(size: 44, weight: .medium)).monospacedDigit().tracking(-1.8).lineLimit(1)
+                        v.number.font(.system(size: 44, weight: .semibold)).monospacedDigit().tracking(-1.8).lineLimit(1)
                     }
                     .padding(.leading, 6)
                 }
