@@ -26,7 +26,7 @@ struct LiveView: View {
                         .frame(minHeight: 44, alignment: .topLeading).padding(.top, -4)
                 }
                 .padding(.horizontal, Look.side)
-                LiveTape(rec: r, flash: flash)
+                LiveTape(rec: r, flash: flash).padding(.trailing, Look.side - 2.5)      // ends where the button ends
                 if r.lesson != nil {
                     Button {
                         r.mark()

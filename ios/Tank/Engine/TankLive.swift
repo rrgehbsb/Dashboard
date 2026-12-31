@@ -44,6 +44,8 @@ enum TankLive {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         // a card from another day, or from a workout you walked away from
         for a in cards where a.attributes.day != IL.today || (m.next == nil && m.finish == nil) { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        // still there from before the app was closed: bring it up to date
+        if m.next != nil || m.finish != nil, cards.contains(where: { $0.attributes.day == IL.today }) { show(m) }
         let set = Activity<TankAttributes>.activities.filter { $0.activityState == .pending }
         var want: [String: Date] = [:]
         if m.offers, m.shows.gym, m.next != nil {

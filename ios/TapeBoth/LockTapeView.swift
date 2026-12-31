@@ -59,7 +59,7 @@ struct LockTapeView: View {
     }
     @ViewBuilder var button: some View {
         switch s.mode {
-        case .on: pill("On the test", MarkIntent())
+        case .on: pill("On the test", MarkIntent(), main: true)
         case .ready: pill("Record the day", RecordDayIntent(), main: true)
         default: EmptyView()
         }

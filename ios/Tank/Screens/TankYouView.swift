@@ -18,7 +18,7 @@ struct TankYouView: View {
                         Part(title: "Gym") {
                             NavigationLink(value: Page.plan) { ValueLine(label: "Workouts", value: plan) }.buttonStyle(PressRow())
                             NavigationLink(value: Page.itself) { ValueLine(label: "Start by itself", value: "How") }.buttonStyle(PressRow())
-                            RulerField(label: "Rest", note: "When a lift hasn’t got its own. Turn the ruler while you rest and it’s remembered.", value: app.restSeconds, range: 30...300, step: 15, big: 60, text: { IL.clock(Double($0)) }) { app.setRestSeconds($0) }
+                            RulerField(label: "Rest", note: "When a lift hasn’t got its own. Change it while you rest and it’s remembered.", value: app.restSeconds, range: 30...300, step: 15, big: 60, text: { IL.clock(Double($0)) }) { app.setRestSeconds($0) }
                         }
                     }
                     if s.food {
