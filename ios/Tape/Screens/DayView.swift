@@ -93,12 +93,11 @@ struct TopLine: View {
     @Environment(\.pal) private var pal
     var body: some View {
         HStack {
-            Text(text).face(.small, .medium).foregroundStyle(pal.faint)
+            Text(text).face(.lead, .semibold).foregroundStyle(pal.ink)
             Spacer()
             Button { app.youOpen = true } label: {
-                Text(String(app.name.prefix(1)).uppercased()).face(.small, .semibold).foregroundStyle(pal.ink).frame(width: 40, height: 40)
+                Text(String(app.name.prefix(1)).uppercased()).face(.body, .semibold).foregroundStyle(pal.ink).frame(width: 44, height: 44).background(pal.ink.opacity(0.13), in: .circle)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("You: settings")
         }
         .padding(.top, 6).padding(.horizontal, Look.side)
@@ -112,17 +111,16 @@ private struct DayHead: View {
     let motor: RulerMotor
     @Environment(TapeModel.self) private var app
     @Environment(\.pal) private var pal
-    private var big: CGFloat { min(150, (UIScreen.main.bounds.width - 2 * Look.side) / 2.66) }
 
     var body: some View {
         let u = motor.value, busy = app.deck.isOn(reel.key) && app.deck.playing || motor.moving || u > 1
         let spot = reel.spot(u), l = spot.flatMap { app.tapes.all[$0.id] }
         VStack(alignment: .leading, spacing: 0) {
-            Text(busy ? l?.name ?? "" : "\(IL.when(dk)) in").face(.title)
+            Text(busy ? l?.name ?? "" : "\(IL.when(dk)) in").face(.lead, .medium).foregroundStyle(pal.dim)
                 .contentTransition(.opacity).animation(Look.quick, value: busy ? l?.id : dk)
-                .frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
-            BigCount(seconds: max(0, reel.length - u), size: big)
-                .padding(.top, -big * 0.1).padding(.leading, -big * 0.045)
+                .padding(.top, 22)
+            BigCount(seconds: max(0, reel.length - u), size: 108).fontWeight(.semibold)
+                .padding(.vertical, -6).padding(.leading, -5)
             Group {
                 if busy, let s = spot, let l, let w = Words.at(app.tapes.lines(l.id), s.t) {
                     Text(w.s).face(.body).foregroundStyle(pal.ink).lineSpacing(2).lineLimit(3)

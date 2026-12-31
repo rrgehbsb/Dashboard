@@ -108,8 +108,7 @@ struct TapeRuler: View {
 
     var body: some View {
         let deck = app.deck, mine = deck.isOn(reel.key)
-        TapeFace(value: motor.value, marks: marks, open: open ? 1 : 0, length: reel.length, hand: hand)
-            .rulerDrag(motor, perUnit: TapeFace.per)
+        PlayBar(motor: motor, length: reel.length)
             .background {
                 TimelineView(.animation(paused: !(mine && deck.playing))) { t in
                     Color.clear.onChange(of: t.date) { if mine { motor.place(deck.now) } }
@@ -138,6 +137,25 @@ struct TapeRuler: View {
 }
 
 /// Play, 15 seconds back and on, and how fast.
+/// Where you are in the tape: one plain bar, drag it anywhere.
+struct PlayBar: View {
+    let motor: RulerMotor
+    let length: Double
+    @Environment(\.pal) private var pal
+    var body: some View {
+        GeometryReader { g in
+            let k = length > 0 ? min(1, max(0, motor.value / length)) : 0
+            ZStack(alignment: .leading) {
+                Capsule().fill(pal.ink.opacity(0.16)).frame(height: 8)
+                Capsule().fill(pal.ink).frame(width: max(8, g.size.width * k), height: 8)
+            }
+            .frame(maxHeight: .infinity).contentShape(Rectangle())
+            .rulerDrag(motor, perUnit: -max(0.01, g.size.width / max(1, length)))
+        }
+        .frame(height: 44).padding(.horizontal, Look.side)
+    }
+}
+
 struct TapeButtons: View {
     let reel: Reel
     let motor: RulerMotor

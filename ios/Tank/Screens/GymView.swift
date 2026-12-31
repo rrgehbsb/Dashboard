@@ -159,8 +159,8 @@ private struct SetHead: View {
         let l = next.lift, v = snapped, t = app.says(next)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Button(action: open) { Text(l.name).face(.title).lineLimit(1).minimumScaleFactor(0.6) }.buttonStyle(PressRow())
-                    .frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22).accessibilityHint("Shows how it’s going")
+                Button(action: open) { Text(l.name).face(.lead, .medium).foregroundStyle(pal.dim).lineLimit(1).minimumScaleFactor(0.6) }.buttonStyle(PressRow())
+                    .frame(minHeight: 30, alignment: .bottomLeading).padding(.top, 22).accessibilityHint("Shows how it’s going")
                 Huge(text: Gym.num(v), unit: l.body ? (v == 1 ? "rep" : "reps") : l.gear == .hands ? "\(l.unit) each" : l.unit, value: v)
                     .animation(.snappy(duration: 0.16), value: v)
                 VStack(alignment: .leading, spacing: 2) {
@@ -170,8 +170,9 @@ private struct SetHead: View {
                 .face(.body).frame(minHeight: 48, alignment: .topLeading).padding(.top, -4)
             }
             .padding(.horizontal, Look.side)
-            WeightRuler(lift: l, motor: motor, last: app.lastTime(l).flatMap { p in l.body ? p.sets.map(\.r).max() : p.sets.compactMap(\.w).max() })
-                .padding(.top, 10)
+            TwoSteps(less: "minus", more: "plus", middle: app.lastTime(l).flatMap { p in l.body ? p.sets.map(\.r).max() : p.sets.compactMap(\.w).max() }.map { "Last time \(Gym.num($0))" } ?? "") { d in
+                withAnimation(Look.quick) { app.turn(l, max(0, v + Double(d) * (l.body ? 1 : l.step))) }
+            }
                 .accessibilityElement().accessibilityLabel(l.body ? "Reps" : "Weight").accessibilityValue("\(Gym.num(v))")
                 .accessibilityAdjustableAction { d in app.turn(l, max(0, v + (d == .increment ? l.step : -l.step) * (l.body ? 2 : 1))) }
         }
@@ -274,7 +275,6 @@ private struct RestHead: View {
     @Environment(\.pal) private var pal
     /// Minus the seconds that are left, so the ruler runs toward zero.
     @State private var motor = RulerMotor(-120, in: -600...0, step: 5, bigStep: 30)
-    private let per: CGFloat = 3
 
     var body: some View {
         let l = next.lift
@@ -282,7 +282,7 @@ private struct RestHead: View {
             let real = -max(0, rest.until.timeIntervalSince(t.date)), v = motor.moving ? motor.value : real
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(l.name) in").face(.title).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
+                    Text("\(l.name) in").face(.lead, .medium).foregroundStyle(pal.dim).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 30, alignment: .bottomLeading).padding(.top, 22)
                     BigCount(seconds: min(600, max(0, -v)).rounded(.up), size: Huge.size).padding(.top, -Huge.size * 0.1).padding(.leading, -Huge.size * 0.045)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(next.w.map { "\(Gym.num($0)) \(l.gear == .hands ? "\(l.unit) in each hand" : l.unit) for \(next.r)." } ?? "\(next.r) \(next.r == 1 ? "rep" : "reps").")
@@ -291,11 +291,7 @@ private struct RestHead: View {
                     .face(.body).frame(minHeight: 48, alignment: .topLeading).padding(.top, -4)
                 }
                 .padding(.horizontal, Look.side)
-                RulerFace(value: v, perUnit: per, step: 5, range: -600...0, height: 96, base: 56, handHeight: 48,
-                          mark: { u in u == 0 ? Mark(height: 40, opacity: 1, width: 3) : Int(-u) % 30 == 0 ? Mark(height: 28, opacity: 0.8) : Mark(height: 13, opacity: 0.4) },
-                          label: { u in u == 0 ? "Go" : Int(-u) % 30 == 0 ? IL.clock(-u) : nil })
-                    .rulerDrag(motor, perUnit: per)
-                    .padding(.top, 10)
+                TwoSteps(less: "gobackward.15", more: "goforward.15", middle: "Rest") { d in app.setRest(-real + Double(d) * 15) }
                     .accessibilityElement().accessibilityLabel("Rest").accessibilityValue("\(Int(-real)) seconds left")
                     .accessibilityAdjustableAction { d in app.setRest(-real + (d == .increment ? 15 : -15)) }
             }
@@ -306,6 +302,28 @@ private struct RestHead: View {
 }
 
 // MARK: - pieces
+
+/// Less on the left, more on the right.
+struct TwoSteps: View {
+    let less: String, more: String, middle: String
+    let turn: (Int) -> Void
+    @Environment(\.pal) private var pal
+    var body: some View {
+        HStack {
+            button(less, -1); Spacer()
+            Text(middle).face(.body, .medium).foregroundStyle(pal.dim); Spacer()
+            button(more, 1)
+        }
+        .padding(.horizontal, Look.side).padding(.vertical, 14)
+    }
+    private func button(_ icon: String, _ d: Int) -> some View {
+        Button { Buzz.tap(); turn(d) } label: {
+            Image(systemName: icon).font(.system(size: 22, weight: .semibold)).foregroundStyle(pal.ink)
+                .frame(width: 88, height: 60).background(pal.ink.opacity(0.13), in: .capsule)
+        }
+        .buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+    }
+}
 
 /// The button of the page. Its dash bends into a check, and then it's the next set's turn.
 private struct DoneButton: View {
