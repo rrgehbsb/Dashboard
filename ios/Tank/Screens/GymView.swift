@@ -21,7 +21,7 @@ struct GymView: View {
                     if let n = held ?? app.next { doing(n, w) } else { after(w) }
                     gains.padding(.horizontal, Look.side).padding(.top, 36)
                 } else {
-                    TopLine { Text(IL.longDate(IL.today)).face(.small, .medium).foregroundStyle(pal.faint) }
+                    TopLine { Text(IL.longDate(IL.today)).face(.lead, .semibold).foregroundStyle(pal.ink) }
                     NoPlan().padding(.horizontal, Look.side)
                 }
             }

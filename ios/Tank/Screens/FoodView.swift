@@ -11,7 +11,7 @@ struct FoodView: View {
         let dk = day ?? IL.today, l = app.bites(dk), today = dk == IL.today
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TopLine { Text(IL.longDate(dk)).face(.small, .medium).foregroundStyle(pal.faint) }
+                TopLine { Text(IL.longDate(dk)).face(.lead, .semibold).foregroundStyle(pal.ink) }
                 if today, l.isEmpty, app.cooking.isEmpty, app.goal.kcal == nil { Hungry().padding(.horizontal, Look.side) }
                 else { Gauge(dk: dk, eaten: app.eaten(dk), goal: app.goal).id(dk) }
                 VStack(alignment: .leading, spacing: 32) {
@@ -103,7 +103,7 @@ private struct Gauge: View {
         let full = goal.kcal.map { Double($0) - k < 25 } ?? false
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(extra > 0 ? "Add" : dk != IL.today ? "\(IL.when(dk)) you ate" : full ? "The tank is full" : goal.kcal == nil ? "Eaten today" : "Still to eat").face(.title)
+                Text(extra > 0 ? "Add" : dk != IL.today ? "\(IL.when(dk)) you ate" : full ? "The tank is full" : goal.kcal == nil ? "Eaten today" : "Still to eat").face(.lead, .medium).foregroundStyle(pal.dim)
                     .contentTransition(.opacity).animation(Look.quick, value: extra > 0).frame(minHeight: 46, alignment: .bottomLeading).padding(.top, 22)
                 let n = extra > 0 ? extra : full || goal.kcal == nil || dk != IL.today ? shown : max(0, left ?? 0)
                 Huge(text: Int(n.rounded()).formatted(), unit: "kcal", value: full || goal.kcal == nil ? n : -n)
@@ -147,26 +147,27 @@ private struct Gauge: View {
         return full ? "today, with \(p) g of protein." : "You’ve had \(p) g of protein."
     }
 
+    /// What you've eaten out of the day's goal. Drag it to add a rough amount.
     private var face: some View {
-        let top = Double(goal.kcal ?? 2500), per = (UIScreen.main.bounds.width - 2 * Look.side - 8) / CGFloat(top)
-        return RulerFace(value: motor.value, perUnit: per, step: 50, range: 0...9000, height: 96, base: 56, handHeight: 48,
-                         mark: { u in
-                             let big = Int(u) % 500 == 0, over = goal.kcal != nil && u > top
-                             return Mark(height: big ? 28 : 13, opacity: over ? 0.16 : big ? 0.8 : 0.4)
-                         },
-                         label: { u in
-                             // what's behind the hand is eaten: no numbers there (they'd be cut by the screen's edge)
-                             guard Int(u) % 500 == 0, u > 0, u >= motor.value else { return nil }
-                             if goal.kcal != nil, abs(u - top) < 320 || u > top { return nil }
-                             return Int(u).formatted()
-                         },
-                         extra: { ctx, _, x in
-                             guard goal.kcal != nil else { return }
-                             let p = x(top)
-                             ctx.fill(Path(roundedRect: CGRect(x: p - 1.5, y: 56 - 40, width: 3, height: 40), cornerRadius: 1.5), with: .color(pal.ink))
-                             ctx.draw(Text(Int(top).formatted()).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(pal.ink), at: CGPoint(x: min(p, UIScreen.main.bounds.width - 30), y: 56 + 18))
-                         })
-            .rulerDrag(motor, perUnit: per)
+        let top = Double(goal.kcal ?? 2500)
+        return VStack(spacing: 2) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(pal.ink.opacity(0.16))
+                    Capsule().fill(pal.ink).frame(width: max(12, g.size.width * min(1, max(0, motor.value / top))))
+                }
+                .frame(height: 12).frame(maxHeight: .infinity).contentShape(Rectangle())
+                .rulerDrag(motor, perUnit: -max(0.01, g.size.width / top))
+            }
+            .frame(height: 44)
+            HStack {
+                Text("\(Int(motor.value.rounded()).formatted()) eaten")
+                Spacer()
+                if goal.kcal != nil { Text("\(Int(top).formatted()) a day") }
+            }
+            .face(.small, .medium).monospacedDigit().foregroundStyle(pal.dim)
+        }
+        .padding(.horizontal, Look.side)
             .accessibilityElement().accessibilityLabel("Add a rough amount").accessibilityValue("\(Int(max(0, motor.value - eaten.kcal))) calories")
             .accessibilityAdjustableAction { d in turned = true; motor.glide(to: motor.value + (d == .increment ? 100 : -100)) }
     }
