@@ -55,7 +55,7 @@ struct DayLine: View {
                 Text(leave.map { "\(IL.hhmm($0)) to \(IL.hhmm(plan.times?.end ?? 0))" } ?? (plan.holiday.map(Moments.holiday) ?? "Free"))
                     .face(.body).monospacedDigit().foregroundStyle(pal.faint)
             }
-            Skyline(shape: app.cached("shape" + dk) { DayShape(app, plan) }, now: dk == IL.today ? IL.nowMin : nil).frame(height: 38).padding(.top, 2)
+            Skyline(shape: app.cached("shape" + dk) { DayShape(app, plan) }, now: dk == IL.today ? IL.nowMin : nil).frame(height: 14).padding(.top, 10)
             let t = things(plan)
             if !t.isEmpty { Text(t).face(.small).foregroundStyle(pal.dim).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.top, 8) }
         }
@@ -76,25 +76,22 @@ struct DayLine: View {
     }
 }
 
-/// A day squeezed into one line: 06:00 to midnight.
+/// A day squeezed into one bar, 06:00 to midnight: school is white, your own things grey, trips darker. What's over is dim.
 struct Skyline: View {
     let shape: DayShape
     var now: Int? = nil
     @Environment(\.pal) private var pal
     var body: some View {
         Canvas { ctx, size in
-            let n = 108 // a mark every 10 minutes
-            let gap = (size.width - 2) / CGFloat(n)
-            for i in 0...n {
-                let m = 360 + i * 10
-                var k = shape.mark(m + 2)
-                if let now, m < now - 5 { k.opacity *= 0.35 }
-                let h = k.height / 40 * (size.height - 4), x = CGFloat(i) * gap
-                ctx.fill(Path(roundedRect: CGRect(x: x, y: size.height - h, width: 1.6, height: h), cornerRadius: 0.8), with: .color(pal.ink.opacity(k.opacity)))
-            }
-            if let now, now >= 360 {
-                let x = CGFloat(now - 360) / 10 * gap
-                ctx.fill(Path(roundedRect: CGRect(x: x - 0.7, y: 0, width: 3, height: size.height), cornerRadius: 1.5), with: .color(Palette.now))
+            let x = { (m: Int) -> CGFloat in CGFloat(min(1440, max(360, m)) - 360) / 1080 * size.width }
+            let r = min(5, size.height / 2)
+            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: r), with: .color(pal.ink.opacity(0.1)))
+            for b in shape.blocks where b.kind != .wake && b.kind != .sleep {
+                let o: Double = switch b.kind { case .school: 1; case .tripTo, .tripHome: 0.3; default: 0.58 }
+                let cut = min(b.end, max(b.start, now ?? 0))
+                for (from, to, k) in [(b.start, cut, 0.4), (cut, b.end, 1.0)] where x(to) - x(from) > 0.5 {
+                    ctx.fill(Path(roundedRect: CGRect(x: x(from), y: 0, width: max(3, x(to) - x(from) - 2), height: size.height), cornerRadius: r), with: .color(pal.ink.opacity(o * k)))
+                }
             }
         }
         .accessibilityHidden(true)

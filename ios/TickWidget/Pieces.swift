@@ -51,14 +51,13 @@ struct BigNumber: View {
     }
 }
 
-/// The day ahead as marks: tall where something's on. The orange hand is now.
+/// The day ahead as one bar, from now on the left: white where something's on.
 struct AheadRuler: View {
     let e: Moment24
     var gap: CGFloat = 5         // points between marks (one mark = 10 minutes)
     var names = true
     var hours = true
     var tall: CGFloat = 34
-    @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         Canvas { ctx, size in
             guard let snap = e.snap else { return }
@@ -67,20 +66,27 @@ struct AheadRuler: View {
             let line = Array((day?.marks ?? "") + (next?.marks ?? ""))
             let now = IL.seconds(e.at) / 60
             let x = { (m: Double) -> CGFloat in 1.5 + CGFloat((m - now) / 10) * gap }
-            var m = (now / 10).rounded(.down) * 10
-            while x(m) < size.width + 2 {
-                let i = Int(m) / 5
-                if i < line.count {
-                    var l = Level(rawValue: Int(String(line[i])) ?? 0) ?? .free
-                    // a 10-minute mark is as tall as the taller of its two halves
-                    if i + 1 < line.count, let l2 = Level(rawValue: Int(String(line[i + 1])) ?? 0), l2.height > l.height, l != .hour { l = l2 }
-                    let h = l.height / 40 * tall
-                    if x(m) >= -1 { ctx.fill(Path(roundedRect: CGRect(x: x(m) - 0.9, y: base - h, width: 1.8, height: h), cornerRadius: 0.9), with: .color(.white.opacity(l.opacity))) }
-                    if hours, Int(m) % 60 == 0, Int(m / 60) % (gap < 4.5 ? 3 : 2) == 0, x(m) > 12, x(m) < size.width - 12 {
+            let thick = min(14, tall * 0.42)
+            ctx.fill(Path(roundedRect: CGRect(x: 0, y: base - thick, width: size.width, height: thick), cornerRadius: thick / 2), with: .color(.white.opacity(0.12)))
+            var i = max(0, Int(now / 5))
+            while i < line.count, x(Double(i * 5)) < size.width {
+                let l = Level(rawValue: Int(String(line[i])) ?? 0) ?? .free
+                var j = i + 1
+                while j < line.count, line[j] == line[i] { j += 1 }
+                let a = max(0, x(Double(i * 5))), b = min(size.width, x(Double(j * 5)) - 1.5)
+                if l != .free, l != .hour, l != .sleep, b > a {
+                    ctx.fill(Path(roundedRect: CGRect(x: a, y: base - thick, width: b - a, height: thick), cornerRadius: min(4, thick / 2)), with: .color(.white.opacity(l.opacity)))
+                }
+                i = j
+            }
+            if hours {
+                var m = (now / 60).rounded(.up) * 60
+                while x(m) < size.width - 12 {
+                    if Int(m / 60) % (gap < 4.5 ? 3 : 2) == 0, x(m) > 12 {
                         ctx.draw(Text("\(Int(m) / 60 % 24)").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.46)), at: CGPoint(x: x(m), y: base + 10))
                     }
+                    m += 60
                 }
-                m += 10
             }
             if names {
                 var free: CGFloat = 8
@@ -91,14 +97,10 @@ struct AheadRuler: View {
                     let t = ctx.resolve(Text(n.text).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9)))
                     let w = t.measure(in: CGSize(width: 300, height: 20)).width
                     guard px + w < size.width + 1 else { continue }
-                    // above whatever stands under the words, not just above its own marks
-                    let first = max(0, (n.at + off) / 5), last = min(line.count - 1, first + Int(w / gap * 2))
-                    let top = first <= last ? line[first...last].map { Level(rawValue: Int(String($0)) ?? 0)?.height ?? 0 }.max() ?? 20 : 20
-                    ctx.draw(t, at: CGPoint(x: px - 1, y: base - top / 40 * tall - 10), anchor: .leading)
+                    ctx.draw(t, at: CGPoint(x: px, y: base - thick - 11), anchor: .leading)
                     free = px + w + 10
                 }
             }
-            ctx.fill(Path(roundedRect: CGRect(x: 0, y: base - tall - 6, width: 3, height: tall + 9), cornerRadius: 1.5), with: .color(mode == .fullColor ? .orange : .white))
         }
         .accessibilityHidden(true)
     }
