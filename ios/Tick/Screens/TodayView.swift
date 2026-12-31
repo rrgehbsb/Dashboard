@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The light of your day: what's left of it before you go, and what's left to do.
+/// Your day in one look: how long you have, what's coming, what's left to do.
 struct TodayView: View {
     @Binding var spot: Spot
     @Environment(AppModel.self) private var app
@@ -12,36 +12,29 @@ struct TodayView: View {
     @State private var sheet: Sheet? = nil
     @State private var spun = false
     @State private var pulse = 0
-    @State private var scrolled: CGFloat = 0
     enum Sheet: Identifiable {
         case trip(TripPlan), todos
         var id: String { switch self { case .trip(let p): "trip" + p.dir; case .todos: "todos" } }
     }
 
     var body: some View {
-        GeometryReader { g in
-            let top = g.safeAreaInsets.top, tall = g.size.height + top + g.safeAreaInsets.bottom
-            let r = min(g.size.width * 0.335, 168), cy = min(tall * 0.325, top + 74 + r)
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let dk = IL.today, sec = IL.nowSec
-                let plan = app.plan(dk), next = app.plan(IL.add(dk, 1))
-                ZStack(alignment: .top) {
-                    Sun(plan: plan, sec: sec, away: away, motor: motor, pulse: pulse, center: CGPoint(x: g.size.width / 2, y: cy), radius: r)
-                        .frame(height: cy + r * 2.5).offset(y: -max(-60, scrolled)).ignoresSafeArea()
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Head(plan: plan, next: next, sec: sec, away: away, motor: motor, cy: cy - top, r: r, act: act) { sheet = .trip($0) }
-                            TodayList(openAll: { sheet = .todos }, openWeek: { d in app.weekFocus = d; spot = .week })
-                                .padding(.top, 10)
-                        }
-                        .padding(.bottom, 24)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollBounceBehavior(.basedOnSize)
-                    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let dk = IL.today, sec = IL.nowSec
+            let plan = app.plan(dk), next = app.plan(IL.add(dk, 1))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Head(plan: plan, next: next, sec: sec, away: away, motor: motor, act: act)
+                    Ahead(plan: plan, sec: sec) { sheet = .trip($0) }.padding(.top, 26)
+                    Text("To do").face(.lead, .semibold).foregroundStyle(pal.ink)
+                        .padding(.horizontal, Look.side).padding(.top, 26).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
+                    TodayList(openAll: { sheet = .todos }, openWeek: { d in app.weekFocus = d; spot = .week })
                 }
-                .onChange(of: sec) { if !away && !motor.moving { motor.place(sec / 60) } }
+                .padding(.bottom, 24)
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: sec) { if !away && !motor.moving { motor.place(sec / 60) } }
         }
         .onChange(of: app.lastDone) { _, d in if d != nil { pulse += 1 } }
         .refreshable { await app.wake() }
@@ -79,7 +72,7 @@ struct TodayView: View {
         }
     }
 
-    // MARK: drag across the sun to look at another time; it comes back to now by itself
+    // MARK: drag the number to look at another time; it comes back to now by itself
 
     private func goBackSoon() {
         backTask = Task {
@@ -93,8 +86,7 @@ struct TodayView: View {
         }
     }
 
-    /// The light sweeps in by itself when the app opens (see Eclipse).
-    private func opening() async {
+        private func opening() async {
         if app.demo, let s = UserDefaults.standard.object(forKey: "scrub") as? String, let m = Double(s) {
             // for testing: -scrub 980 shows the ruler dragged to 16:20
             motor.place(m); away = true; spun = true
@@ -110,38 +102,14 @@ struct TodayView: View {
     }
 }
 
-/// The sun behind Today. Only this redraws while you drag.
-private struct Sun: View {
-    let plan: DayPlan
-    let sec: Double
-    let away: Bool
-    let motor: RulerMotor
-    let pulse: Int
-    let center: CGPoint
-    let radius: CGFloat
-    @Environment(AppModel.self) private var app
-    var body: some View {
-        Eclipse(light: away ? Self.sky(motor.value) : Self.light(Moments.now(app, plan, sec: sec), sec), pulse: pulse, center: center, radius: radius)
-    }
-    /// How much light is left: half an hour or more is a wide crescent, nothing left is a closed ring.
-    static func light(_ m: Moment, _ sec: Double) -> Double {
-        if let c = m.count { return min(1.1, max(0, c) / 1800) }
-        let ahead = Double(m.clock ?? 0) * 60 - sec
-        return ahead > 0 ? min(1.1, 0.25 + ahead / 7200) : 0
-    }
-    /// While you look around the day: high at noon, closed at night.
-    static func sky(_ min: Double) -> Double { max(0, sin((min.truncatingRemainder(dividingBy: 1440) - 330) / 990 * .pi)) * 1.1 }
-}
-
-/// What the moon says.
+/// The one thing to know now: a few words, a big number, one button.
+/// Drag the number sideways to look at another time.
 private struct Head: View {
     let plan: DayPlan, next: DayPlan
     let sec: Double
     let away: Bool
     let motor: RulerMotor
-    let cy: CGFloat, r: CGFloat
     let act: (Moment.Act, DayPlan) -> Void
-    let openTrip: (TripPlan) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
 
@@ -151,55 +119,97 @@ private struct Head: View {
         let p = ahead ? next : plan
         let m = ahead ? Moments.at(app, next, Int(motor.value) - 1440) : away ? Moments.at(app, plan, Int(motor.value)) : Moments.now(app, plan, sec: sec)
         VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .top) {
-                HStack {
-                    Text(ahead ? "Tomorrow" : IL.dayLong[IL.weekday(p.dk)]).face(.body, .semibold)
-                    Spacer()
-                    Button { app.youOpen = true } label: {
-                        Text(String(app.name.prefix(1)).uppercased()).face(.small, .semibold).foregroundStyle(pal.ink).frame(width: 44, height: 44)
-                    }
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("You: settings")
+            HStack {
+                Text(ahead ? "Tomorrow" : IL.dayLong[IL.weekday(p.dk)]).face(.lead, .semibold)
+                Spacer()
+                Button { app.youOpen = true } label: {
+                    Text(String(app.name.prefix(1)).uppercased()).face(.body, .semibold).foregroundStyle(pal.ink)
+                        .frame(width: 44, height: 44).background(pal.ink.opacity(0.13), in: .circle)
                 }
-                .padding(.horizontal, Look.side)
-                moon(m, p).frame(width: r * 2, height: r * 2).contentShape(Circle())
-                    .rulerDrag(motor, perUnit: 1.6)
-                    .offset(y: cy - r)
-                    .accessibilityElement(children: .contain)
+                .accessibilityLabel("You: settings")
             }
-            .frame(maxWidth: .infinity).frame(height: cy + r + 34, alignment: .top)
-            line(m, p).padding(.horizontal, Look.side)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(m.lead).face(.lead, .medium).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let c = m.count { BigCount(seconds: c, size: 108) }
+                    else { Text(IL.hhmm(m.clock ?? 0)).face(.number(108)).contentTransition(away ? .identity : .numericText()) }
+                }
+                .fontWeight(.semibold)
+                .padding(.leading, -5).padding(.vertical, -6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            .rulerDrag(motor, perUnit: 1.6)
+            .padding(.top, 22)
+            // on a trip the rows below say it already
+            if m.trip == nil || m.warn || away, !m.line.isEmpty {
+                Text(m.line).face(.body, .medium).foregroundStyle(m.warn ? pal.ink : pal.dim).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let b = m.button, !away {
+                Button(b) { act(m.act, p) }.buttonStyle(MainButton()).padding(.top, 18)
+            }
         }
         .foregroundStyle(pal.ink)
-    }
-
-    private func moon(_ m: Moment, _ p: DayPlan) -> some View {
-        VStack(spacing: 0) {
-            Text(m.lead).face(.body, .medium).foregroundStyle(pal.ink.opacity(0.72))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: r * 1.45)
-            Group {
-                if let c = m.count { BigCount(seconds: c, size: r * 0.54) }
-                else { Text(IL.hhmm(m.clock ?? 0)).face(.number(r * 0.54)).contentTransition(away ? .identity : .numericText()) }
-            }
-            .padding(.vertical, -4)
-            if let b = m.button, !away {
-                Button { act(m.act, p) } label: { Text(b).face(.body, .semibold).foregroundStyle(pal.ink).padding(.horizontal, 20).frame(height: 44) }
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .fixedSize().padding(.top, 10)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
-            }
-        }
+        .padding(.horizontal, Look.side)
         .animation(Look.quick, value: m.button)
     }
+}
 
-    @ViewBuilder private func line(_ m: Moment, _ p: DayPlan) -> some View {
-        let text = Text(m.line).face(.body, .medium).foregroundStyle(pal.ink.opacity(m.warn ? 1 : 0.8))
-            .multilineTextAlignment(.leading).lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-        if let d = m.trip, let tp = d == "to" ? p.morning : p.afternoon {
-            Button { openTrip(tp) } label: { text }.buttonStyle(PressRow()).accessibilityHint("Opens the trip")
-        } else { text }
+/// What's coming: a round picture, what it is, when. On the way it's the trip, step by step.
+private struct Ahead: View {
+    let plan: DayPlan
+    let sec: Double
+    let openTrip: (TripPlan) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.pal) private var pal
+    struct Line: Identifiable { let id: String, icon: String, name: String, note: String, at: Int; var trip: TripPlan? = nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(lines) { r in
+                Button { if let t = r.trip { openTrip(t) } } label: { row(r) }
+                    .buttonStyle(PressRow()).allowsHitTesting(r.trip != nil)
+            }
+        }
+        .padding(.horizontal, Look.side)
+    }
+
+    private func row(_ r: Line) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: r.icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(pal.ink)
+                .frame(width: 46, height: 46).background(pal.ink.opacity(0.13), in: .circle)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(r.name).face(.body, .semibold).fixedSize(horizontal: false, vertical: true)
+                if !r.note.isEmpty { Text(r.note).face(.small).foregroundStyle(pal.dim) }
+            }
+            Spacer(minLength: 8)
+            Text(IL.hhmm(r.at)).face(.lead, .semibold).monospacedDigit()
+        }
+        .foregroundStyle(pal.ink).multilineTextAlignment(.leading)
+        .frame(minHeight: 62)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var lines: [Line] {
+        let now = sec / 60, m = Moments.now(app, plan, sec: sec)
+        if let d = m.trip, let tp = d == "to" ? plan.morning : plan.afternoon {
+            let legs = tp.pick.legs(tp.dir, walk: app.commute.walk1).filter { $0.kind != .walk && Double($0.end) > now }
+            return legs.map { l in Line(id: "leg\(l.id)", icon: l.kind == .train ? "tram.fill" : "bus.fill", name: l.name, note: "Off at " + IL.hhmm(l.end), at: l.at, trip: tp) }
+                + [Line(id: "end", icon: d == "to" ? "book.fill" : "house.fill", name: d == "to" ? "At school" : "Home", note: "", at: tp.pick.arrive, trip: tp)]
+        }
+        return plan.blocks.filter { $0.kind != .wake && $0.kind != .sleep && Double($0.start) > now }.prefix(3).map { b in
+            Line(id: b.id, icon: icon(b.kind), name: b.name, note: IL.span(b.end - b.start), at: b.start, trip: b.trip)
+        }
+    }
+    private func icon(_ k: DayPlan.Kind) -> String {
+        switch k {
+        case .school: "book.fill"
+        case .study: "pencil"
+        case .task: "checkmark"
+        case .routine: "star.fill"
+        case .tripTo, .tripHome: "bus.fill"
+        case .sleep, .wake: "moon.fill"
+        }
     }
 }
 
