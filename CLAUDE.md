@@ -6,6 +6,22 @@ A personal life-dashboard **PWA**. One owner uses it daily, installed as a home-
 
 ## 0. Where we left off (read this first)
 
+**2026-12-31: three iPhone apps, one family** (all in `ios/`, one Xcode project, shared code in `ios/Kit`). §10 describes the older single app; where it differs, this is right.
+
+| App | What it is | Folders | Bundle id |
+|---|---|---|---|
+| **Tick** | the day: when to leave, live bus/train, to-dos, week, friends | `Tick`, `TickBoth`, `TickWidget` | `io.github.rrgehbsb.tick` |
+| **Tape** | records lessons, Hebrew text on the phone (free, offline), homework/tests/key points, a 10-minute version in the teacher's own words, practice tests | `Tape`, `TapeBoth`, `TapeWidget`, `api/tape.js` | `….tape` |
+| **Tank** | gym (one set at a time, rest timer) and food | `Tank`, `TankBoth`, `TankWidget`, `api/food.js`, `api/barcode.js` | `….tank` |
+
+- `ios/Kit/{Core,Look,Screens}` is compiled into every target, so type and file names must be unique per target. Restyle the shared pieces there (`TickMark`, `RulerField`, `RulerFace`, `Eclipse`, `Parts`, `Theme`) and all three apps follow. `ios/Config/project.py` generates the Xcode project, `ios/get-speech.sh` fetches the speech engine and model (git-ignored), `ios/install.sh Tick Tape Tank` puts apps on the plugged-in phone (3 of their own apps at most on the free account: Tobu has to come off first, and only the owner decides that).
+- **The look is being decided right now.** The owner rejected the ruler/line look ("really weird"), ten art-object looks ("icky") and a black eclipse look ("still ugly", it is what the code has today). On 31 Dec they got 50 quick sketches to narrow down. Reasons from older chats: they like Fomo, Phantom, Linear and TradingView: tight rows, a clear picture on the left, the number on the right, a quieter second line. Never start building a look before they picked it from a picture.
+- **Test on the simulator** with `-demo YES -fakeNow 2027-01-04T06:19`. More: Tick `-tab week|friends`, `-page you|add`, `-sheet trip|todos`, `-demoNew YES`; Tape `-play YES -at 60`, `-recording YES`, `-open lesson|subject`, `-tab subjects`, `-sheet asks|exam`; Tank `-tab gym|food`, `-sets n`, `-lift plan|<id>`, `-sheet eat`, `-page you`; all: `-tick.light YES`, `-server http://localhost:5190`.
+- **Test without the internet:** `node tools/pretend.js` (http://localhost:5190) stands in for Supabase, the website and Claude; `node tools/test-tape.js` runs 58 checks on it.
+- **AI cost:** one purse of $5 in total (`TAPE_BUDGET_USD`, row `ai:tape-spent`), only for accounts on `ai:allowlist`. Lesson text: approved by the owner. Photos of food use the same purse: **not approved yet**, the app asks before the first one.
+- **Not checked yet:** a real Claude answer to the lesson and food-photo prompts, and everything that needs the real phone (microphone, camera, place watching, widgets on the Home Screen).
+
+
 **2026-12-19: the owner is moving to a native iPhone app ("Tick", in `ios/`, see §10).** They found the web app messy, generic and laggy and stopped using it. The website stays live for Android friends and keeps working on the same data.
 
 **v3.0.0 (2026-12-19): the website is now Tick too, at `/tick/`** (see §11). `/`, `/v3/` and `login.html` all send people there (`/v3/?v3` and `/index.html?classic` still open the old designs). The v3 notes below describe the older v3 pages, which stay reachable.
