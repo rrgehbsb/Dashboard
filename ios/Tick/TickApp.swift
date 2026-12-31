@@ -2,10 +2,11 @@ import SwiftUI
 
 @main
 struct TickApp: App {
-    @State private var app = AppModel()
+    private let app = AppModel.shared
     @Environment(\.scenePhase) private var phase
 
-    init() { Fonts.register() }
+    // also runs when the iPhone wakes Tick in the background (you left your stop)
+    init() { RideWatch.shared.begin(AppModel.shared) }
 
     var body: some Scene {
         WindowGroup {
@@ -13,7 +14,7 @@ struct TickApp: App {
                 .environment(app)
                 .environment(\.pal, app.light ? .light : .dark)
                 .preferredColorScheme(app.light ? .light : .dark)
-                .tint(Palette.accent)
+                .tint(app.light ? .black : .white)
         }
         .onChange(of: phase) { _, p in
             if p == .active { Task { await app.wake() } }

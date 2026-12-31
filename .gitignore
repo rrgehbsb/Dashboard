@@ -8,3 +8,7 @@ package-lock.json
 
 # the paste-ready SQL with the real scheduler secret
 supabase/*.local.sql
+
+# big free speech parts for Tape (ios/get-speech.sh fetches them)
+ios/Vendor/
+ios/Tape/Model/

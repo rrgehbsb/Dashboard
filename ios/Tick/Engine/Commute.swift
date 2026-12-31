@@ -65,16 +65,6 @@ struct CommuteCfg {
     }
 }
 
-/// When a school day starts and ends for you.
-struct DayTimes {
-    var start: Int
-    var end: Int
-    var by: Int          // when you need to be there (start, or later if you may arrive late)
-    var lateOK: Int      // how late you're allowed to be, in minutes
-    var published: Bool  // the school posted this day (else it's the weekly plan)
-    var firstLesson: String? = nil
-}
-
 /// One way to make a trip: the bus, the train and the walk/bus in Herzliya.
 struct Way: Identifiable, Hashable {
     var id: String { "\(train.dep)|\(bus?.line ?? "-")|\(bus?.at ?? -1)" }

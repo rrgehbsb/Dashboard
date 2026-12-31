@@ -22,39 +22,40 @@ enum Trips {
             guard let tp = b.trip, !app.doneBlocks.contains(today + "|" + b.id) else { continue }
             if now < tp.pick.arrive && tp.pick.leave - now <= 120 { active = (b, tp); break }
         }
-        if let (b, tp) = active { show(b, tp, riding: app.doneBlocks.contains(today + "|ride-" + b.id) || now >= tp.pick.leave) }
+        if let (b, tp) = active { show(app, b, tp, riding: app.doneBlocks.contains(today + "|ride-" + b.id) || now >= tp.pick.leave) }
         else { endAll() }
         if !app.demo { schedule(app) }
     }
 
-    private static func content(_ b: DayPlan.Block, _ tp: TripPlan, riding: Bool) -> TripAttributes.ContentState {
-        let w = tp.pick
-        let place = tp.dir == "to" ? "school" : "home"
-        let leaveAt = IL.date(tp.dk, w.leave), arriveAt = IL.date(tp.dk, w.arrive)
-        let headline: String, detail: String
-        if tp.dir == "to" {
-            headline = w.bus.map { "Bus \($0.line) at \(IL.hhmm($0.at))" } ?? "Train \(IL.hhmm(w.train.dep))"
-            detail = "Train \(IL.hhmm(w.train.dep)) · at school \(IL.hhmm(w.arrive))"
-        } else {
-            headline = "Train \(IL.hhmm(w.train.dep)) from Herzliya"
-            detail = (w.bus.map { "Bus \($0.line) at \(IL.hhmm($0.at)) · " } ?? "") + "home \(IL.hhmm(w.arrive))"
+    private static func content(_ app: AppModel, _ tp: TripPlan, riding: Bool) -> TripAttributes.ContentState {
+        let w = tp.pick, to = tp.dir == "to"
+        let legs = w.legs(tp.dir, walk: app.commute.walk1)
+        let steps = legs.filter { $0.kind != .walk }.map {
+            TripAttributes.Step(at: IL.date(tp.dk, $0.at), name: $0.kind == .train ? "Train" : $0.name, icon: $0.kind == .train ? "tram.fill" : "bus.fill")
         }
-        return TripAttributes.ContentState(stage: riding ? "riding" : "leave", target: riding ? arriveAt : leaveAt,
-                                           headline: headline, detail: detail, arrive: arriveAt, place: place)
+        let leave = IL.date(tp.dk, w.leave)
+        let s = TripAttributes.ContentState(stage: riding ? "riding" : "leave", target: leave, from: max(leave.addingTimeInterval(-3600), min(IL.now, leave)),
+                                            lead: "Leave in", steps: steps, arrive: IL.date(tp.dk, w.arrive), place: to ? "school" : "home")
+        return riding ? s.moved(to: IL.now) : s
     }
 
-    private static func show(_ b: DayPlan.Block, _ tp: TripPlan, riding: Bool) {
+    private static func show(_ app: AppModel, _ b: DayPlan.Block, _ tp: TripPlan, riding: Bool) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        var s = content(b, tp, riding: riding)
+        var s = content(app, tp, riding: riding)
         let stale = s.arrive.addingTimeInterval(10 * 60)
         if let a = Activity<TripAttributes>.activities.first(where: { $0.attributes.trip == tp.dir }) {
             // "On my way" on the lock screen already switched it to riding: keep that
-            if a.content.state.stage == "riding" && s.stage == "leave" { s.stage = "riding"; s.target = s.arrive }
-            if a.content.state != s { Task { await a.update(ActivityContent(state: s, staleDate: stale)) } }
+            if a.content.state.stage == "riding" && s.stage == "leave" { s = content(app, tp, riding: true) }
+            if !same(a.content.state, s) { Task { await a.update(ActivityContent(state: s, staleDate: stale)) } }
         } else {
             for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
             _ = try? Activity.request(attributes: TripAttributes(trip: tp.dir), content: ActivityContent(state: s, staleDate: stale), pushType: nil)
         }
+    }
+
+    /// Only what you'd see counts as a change (the ruler keeps the start it began with).
+    private static func same(_ a: TripAttributes.ContentState, _ b: TripAttributes.ContentState) -> Bool {
+        a.stage == b.stage && a.target == b.target && a.lead == b.lead && a.arrive == b.arrive && a.steps == b.steps
     }
 
     static func endAll() {
@@ -81,7 +82,6 @@ enum Trips {
                 content.title = tp.dir == "to" ? "Leave in \(mins) minutes" : "Leave school in \(mins) minutes"
                 content.body = body
                 content.sound = .default
-                content.interruptionLevel = .timeSensitive
                 let comps = IL.cal.dateComponents(in: IL.tz, from: fire)
                 let trig = UNCalendarNotificationTrigger(dateMatching: DateComponents(calendar: IL.cal, timeZone: IL.tz, year: comps.year, month: comps.month, day: comps.day, hour: comps.hour, minute: comps.minute), repeats: false)
                 c.add(UNNotificationRequest(identifier: "trip-\(n)", content: content, trigger: trig))

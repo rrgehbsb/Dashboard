@@ -6,6 +6,7 @@ import UIKit
 /// Everything the screens share: sign-in, the synced rows, timetables, undo.
 @MainActor @Observable
 final class AppModel {
+    static let shared = AppModel()
     let supa = Supa()
     let transit = Transit()
     let school = School()
@@ -15,8 +16,6 @@ final class AppModel {
     private(set) var dash: CloudRow?      // uid:dashboard — to-dos (goals:YYYY-MM-DD)
     private(set) var schoolRow: CloudRow? // uid:school — trip settings, timetable settings, tests, homework
     private(set) var settingsRow: CloudRow? // uid:settings — name, look, routine, study
-    private(set) var foodRow: CloudRow?   // uid:food — days[dk].entries (merged per entry)
-    private(set) var gymRow: CloudRow?    // uid:po-coach — gym template + logs (merged per exercise)
     let friends = Friends()
     var light: Bool = UserDefaults.standard.bool(forKey: "tick.light") {
         didSet { UserDefaults.standard.set(light, forKey: "tick.light") }
@@ -51,9 +50,6 @@ final class AppModel {
         dash = CloudRow(area: "dashboard", supa: supa)
         schoolRow = CloudRow(area: "school", supa: supa)
         settingsRow = CloudRow(area: "settings", supa: supa)
-        foodRow = CloudRow(area: "food", supa: supa)
-        gymRow = CloudRow(area: "po-coach", supa: supa)
-        setMerges()
         friends.attach(supa)
         signedIn = true
     }
@@ -78,7 +74,7 @@ final class AppModel {
         Task {
             await flushAll()
             supa.signOut()
-            dash = nil; schoolRow = nil; settingsRow = nil; foodRow = nil; gymRow = nil
+            dash = nil; schoolRow = nil; settingsRow = nil
             friends.reset()
             signedIn = false
             Trips.endAll()
@@ -107,7 +103,7 @@ final class AppModel {
         pollTask?.cancel()
         let uid = supa.uid
         supa.forget()
-        dash = nil; schoolRow = nil; settingsRow = nil; foodRow = nil; gymRow = nil
+        dash = nil; schoolRow = nil; settingsRow = nil
         friends.reset()
         signedIn = false
         doneBlocks = []
@@ -130,20 +126,11 @@ final class AppModel {
         async let a: Void = dash?.pull() ?? ()
         async let b: Void = schoolRow?.pull() ?? ()
         async let c: Void = settingsRow?.pull() ?? ()
-        async let d: Void = foodRow?.pull() ?? ()
-        async let e: Void = gymRow?.pull() ?? ()
-        _ = await (a, b, c, d, e)
+        _ = await (a, b, c)
     }
 
     private func flushAll() async {
         await dash?.flush(); await schoolRow?.flush(); await settingsRow?.flush()
-        await foodRow?.flush(); await gymRow?.flush()
-    }
-
-    /// Keys that hold growing lists merge entry by entry (CLAUDE.md §5.6).
-    private func setMerges() {
-        foodRow?.merge["days"] = BodyKit.mergeDays
-        gymRow?.merge[BodyKit.logKey] = BodyKit.mergeLogs
     }
 
     private func startPolling() {
@@ -370,7 +357,7 @@ final class AppModel {
             return hit["id"]?.string
         }
         let id = Self.newId()
-        subs.append(.obj(["id": .str(id), "name": .str(name), "color": "#FF5A1F", "hidden": false, "createdAt": .str(ISO8601DateFormatter().string(from: Date()))]))
+        subs.append(.obj(["id": .str(id), "name": .str(name), "color": "#FF9500", "hidden": false, "createdAt": .str(ISO8601DateFormatter().string(from: Date()))]))
         schoolRow?.set("dashboard:school:v1:subjects", .arr(subs))
         return id
     }
@@ -379,8 +366,6 @@ final class AppModel {
         switch p.kind {
         case .todo:
             addTodo(p.title, dk: p.dk, at: p.at)
-        case .food:
-            Task { await logFood(p.title) }
         case .test, .homework:
             let isTest = p.kind == .test
             let key = isTest ? "tests" : "assignments"
@@ -478,10 +463,20 @@ final class AppModel {
         return Planner.afternoon(transit, commute, dk: dk, times: t, end: end, choice: tripChoice(dk, "home"))
     }
 
-    func plan(_ dk: String) -> DayPlan {
-        _ = schoolRow?.rev; _ = dash?.rev; _ = settingsRow?.rev; _ = transit.loaded; _ = school.fetchedAt
-        return DayPlan.build(self, dk: dk)
+    func plan(_ dk: String) -> DayPlan { cached("plan" + dk) { DayPlan.build(self, dk: dk) } }
+
+    /// Worked out once, then reused until something it's made of changes (so dragging the
+    /// ruler stays smooth: it redraws up to 120 times a second).
+    func cached<T>(_ key: String, _ make: () -> T) -> T {
+        let now = "\(schoolRow?.rev ?? 0)|\(dash?.rev ?? 0)|\(settingsRow?.rev ?? 0)|\(transit.loaded)|\(school.fetchedAt?.timeIntervalSince1970 ?? 0)|\(school.cls ?? "")|\(IL.today)"
+        if now != memoStamp { memoStamp = now; memo = [:] }
+        if let v = memo[key] as? T { return v }
+        let v = make()
+        memo[key] = v
+        return v
     }
+    @ObservationIgnored private var memo: [String: Any] = [:]
+    @ObservationIgnored private var memoStamp = ""
 
     /// The trip that matters now (for the lock screen and live times).
     var currentTrip: TripPlan? {
@@ -561,16 +556,12 @@ final class AppModel {
                 .obj(["id": "r2", "name": "FRC", "days": .arr([2]), "start": "14:40", "end": "17:40", "on": true]),
                 .obj(["id": "r3", "name": "Gym", "days": .arr([1, 3, 4]), "start": "16:30", "end": "17:45", "on": false])
             ])])
-        foodRow = CloudRow(area: "food", supa: nil, demo: BodyKit.demoFood())
-        gymRow = CloudRow(area: "po-coach", supa: nil, demo: BodyKit.demoGym())
         friends.startDemo()
         if UserDefaults.standard.bool(forKey: "demoNew") {
             // -demoNew YES: a brand-new account (empty), to test the first-open questions
             dash = CloudRow(area: "dashboard", supa: nil, demo: [:])
             schoolRow = CloudRow(area: "school", supa: nil, demo: [:])
-            foodRow = CloudRow(area: "food", supa: nil, demo: [:])
-            gymRow = CloudRow(area: "po-coach", supa: nil, demo: [:])
-            settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom"])
+                    settingsRow = CloudRow(area: "settings", supa: nil, demo: ["name": "Tom"])
             friends.markEmptyDemo()
         }
     }

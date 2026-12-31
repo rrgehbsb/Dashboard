@@ -7,27 +7,67 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		EB18C3DEFFF52F66142E60CD /* TickWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 37F4CD91CB3FB536C2468271 /* TickWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3A803F638E9DF23345441EE0 /* TickWidgetExtension.appex in Embed */ = {isa = PBXBuildFile; fileRef = 3D842F66D4574BC05E18FEBA /* TickWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F5D0FE6183FE3754EF7D45B5 /* sherpa-onnx.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8064D430C3653393D759AE81 /* sherpa-onnx.xcframework */; };
+		79C23153CB96660E5F101C24 /* onnxruntime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = F92BF02F87651AA31B02990B /* onnxruntime.xcframework */; };
+		521E3292494615C86CC06D34 /* TapeWidgetExtension.appex in Embed */ = {isa = PBXBuildFile; fileRef = 0F6D71CF0B586B752987D60D /* TapeWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		098DB11B45B2567D154084AC /* TankWidgetExtension.appex in Embed */ = {isa = PBXBuildFile; fileRef = FB0EB6C64E4FCDC1F8DD67B1 /* TankWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		431387EB7262E1CFC79B125E /* PBXContainerItemProxy */ = {
+		902483404F52F833BD2B9CF3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = A17A828D1D6BB2A53861BD06;
+			remoteGlobalIDString = 5F9D18F8938FDC2EF55824F0;
 			remoteInfo = TickWidgetExtension;
+		};
+		16F4BE01D43F6B53AC26C395 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 608C50DDBDF2A9293FD8A989;
+			remoteInfo = TapeWidgetExtension;
+		};
+		5DF4B196C33E0BF7FB0BA0D5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2FAB11D1BFC787385E4CF568;
+			remoteInfo = TankWidgetExtension;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		269605D45C104F12CBCDC8FB /* Embed Foundation Extensions */ = {
+		A137C5AE594BBAE93D93C648 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				EB18C3DEFFF52F66142E60CD /* TickWidgetExtension.appex in Embed Foundation Extensions */,
+				3A803F638E9DF23345441EE0 /* TickWidgetExtension.appex in Embed */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		13387C649E72ABAE54DFBDA9 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				521E3292494615C86CC06D34 /* TapeWidgetExtension.appex in Embed */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4233077A1A47FEA75EF88A77 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				098DB11B45B2567D154084AC /* TankWidgetExtension.appex in Embed */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -35,26 +75,154 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		27AB7A5473181677E9D497D3 /* Tick.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tick.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		37F4CD91CB3FB536C2468271 /* TickWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TickWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		1E769626037A4C922103F985 /* TickWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "TickWidget-Info.plist"; sourceTree = "<group>"; };
+		8064D430C3653393D759AE81 /* sherpa-onnx.xcframework */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = wrapper.xcframework;
+			path = "Vendor/sherpa-onnx.xcframework";
+			sourceTree = "<group>";
+		};
+		F92BF02F87651AA31B02990B /* onnxruntime.xcframework */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = wrapper.xcframework;
+			path = Vendor/onnxruntime.xcframework;
+			sourceTree = "<group>";
+		};
+		3DD386EAB6A441A739D72D04 /* Tick.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Tick.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		3D842F66D4574BC05E18FEBA /* TickWidgetExtension.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = TickWidgetExtension.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		6F578A283A444A21B1531840 /* Tape.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Tape.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		0F6D71CF0B586B752987D60D /* TapeWidgetExtension.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = TapeWidgetExtension.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		EDD367DD525EABCC909AFC3B /* Tank.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Tank.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		FB0EB6C64E4FCDC1F8DD67B1 /* TankWidgetExtension.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = TankWidgetExtension.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		1EEA1E6A4CF198EA3954E3B7 /* Tick */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tick; sourceTree = "<group>"; };
-		088E963E60CE69D466F24DB8 /* TickWidget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = TickWidget; sourceTree = "<group>"; };
-		07BDF86CC7E7B0AF0CD28C4B /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		5CA9C03195125098367B51CC /* Kit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Kit;
+			sourceTree = "<group>";
+		};
+		130D4D223F30F8D7F73BF71F /* Tick */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tick;
+			sourceTree = "<group>";
+		};
+		3832FB5182B299EC2D095EB1 /* TickBoth */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TickBoth;
+			sourceTree = "<group>";
+		};
+		9A3DC1FD2AA30554ADC6FF91 /* TickWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TickWidget;
+			sourceTree = "<group>";
+		};
+		194B9F9AA4E445EC6B6D6CAD /* Tape */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tape;
+			sourceTree = "<group>";
+		};
+		CA7F1FFA472ACE087EA6BB79 /* TapeBoth */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TapeBoth;
+			sourceTree = "<group>";
+		};
+		AA05B149B8245173C8A49B11 /* TapeWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TapeWidget;
+			sourceTree = "<group>";
+		};
+		A52593B0C6D308B7FA10BCC3 /* Tank */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tank;
+			sourceTree = "<group>";
+		};
+		290A2C3F0EC2F1DDB0D9E7FE /* TankBoth */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TankBoth;
+			sourceTree = "<group>";
+		};
+		A7DF87FC86688B55FDEDB67F /* TankWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TankWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		F72F053D4455B87BA57FD8AA /* Frameworks */ = {
+		92C13975BD4D1713B68AB0C6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		8501E358E9C7181FB31C0841 /* Frameworks */ = {
+		6B3EC4658E292B8E92FA13B0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0F565AB035E4FECFB0547689 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F5D0FE6183FE3754EF7D45B5 /* sherpa-onnx.xcframework */,
+				79C23153CB96660E5F101C24 /* onnxruntime.xcframework */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC44DE34FB48A724FCC19720 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB4F4201BB9F763B2E4B3F3D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B9E9FA9BF6B31668BFA40102 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -64,22 +232,34 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		4C217B7E49CE4218A745107D = {
+		DB0F6F37EBEB6EA094891243 /* Main */ = {
 			isa = PBXGroup;
 			children = (
-				1EEA1E6A4CF198EA3954E3B7 /* Tick */,
-				088E963E60CE69D466F24DB8 /* TickWidget */,
-				07BDF86CC7E7B0AF0CD28C4B /* Shared */,
-				1E769626037A4C922103F985 /* TickWidget-Info.plist */,
-				FB46F58F8184F1806BF249F6 /* Products */,
+				5CA9C03195125098367B51CC /* Kit */,
+				130D4D223F30F8D7F73BF71F /* Tick */,
+				3832FB5182B299EC2D095EB1 /* TickBoth */,
+				9A3DC1FD2AA30554ADC6FF91 /* TickWidget */,
+				194B9F9AA4E445EC6B6D6CAD /* Tape */,
+				CA7F1FFA472ACE087EA6BB79 /* TapeBoth */,
+				AA05B149B8245173C8A49B11 /* TapeWidget */,
+				A52593B0C6D308B7FA10BCC3 /* Tank */,
+				290A2C3F0EC2F1DDB0D9E7FE /* TankBoth */,
+				A7DF87FC86688B55FDEDB67F /* TankWidget */,
+				8064D430C3653393D759AE81 /* sherpa-onnx.xcframework */,
+				F92BF02F87651AA31B02990B /* onnxruntime.xcframework */,
+				86024CAD1E83101D97359D73 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		FB46F58F8184F1806BF249F6 /* Products */ = {
+		86024CAD1E83101D97359D73 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				27AB7A5473181677E9D497D3 /* Tick.app */,
-				37F4CD91CB3FB536C2468271 /* TickWidgetExtension.appex */,
+				3DD386EAB6A441A739D72D04 /* Tick.app */,
+				3D842F66D4574BC05E18FEBA /* TickWidgetExtension.appex */,
+				6F578A283A444A21B1531840 /* Tape.app */,
+				0F6D71CF0B586B752987D60D /* TapeWidgetExtension.appex */,
+				EDD367DD525EABCC909AFC3B /* Tank.app */,
+				FB0EB6C64E4FCDC1F8DD67B1 /* TankWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,52 +267,154 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		778130C49534A4D32801D13D /* Tick */ = {
+		D60D7F6253668FC79C7D8A7F /* Tick */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = AC573CC2B6EF8ABF3A944EA0 /* Build configuration list for PBXNativeTarget "Tick" */;
+			buildConfigurationList = 0AB4C5B46A2FC768842AB6EF /* configs */;
 			buildPhases = (
-				A26B49697F3E690398527AAB /* Sources */,
-				F72F053D4455B87BA57FD8AA /* Frameworks */,
-				509E3C5AD660F43AEF16CAB4 /* Resources */,
-				269605D45C104F12CBCDC8FB /* Embed Foundation Extensions */,
+				B6EE3F7A4DBF629ABE6EDC5A /* Sources */,
+				92C13975BD4D1713B68AB0C6 /* Frameworks */,
+				0C6B47F7060A11E17D4FDCFD /* Resources */,
+				A137C5AE594BBAE93D93C648 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				2254342BECCEAFBD04538E0A /* PBXTargetDependency */,
+				3B1E0DF9B05C9CE6CD6711E0 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				1EEA1E6A4CF198EA3954E3B7 /* Tick */,
-				07BDF86CC7E7B0AF0CD28C4B /* Shared */,
+				5CA9C03195125098367B51CC /* Kit */,
+				3832FB5182B299EC2D095EB1 /* TickBoth */,
+				130D4D223F30F8D7F73BF71F /* Tick */,
 			);
 			name = Tick;
 			packageProductDependencies = (
 			);
 			productName = Tick;
-			productReference = 27AB7A5473181677E9D497D3 /* Tick.app */;
+			productReference = 3DD386EAB6A441A739D72D04 /* Tick.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A17A828D1D6BB2A53861BD06 /* TickWidgetExtension */ = {
+		5F9D18F8938FDC2EF55824F0 /* TickWidgetExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 362F4E0D71B40FB9C426D099 /* Build configuration list for PBXNativeTarget "TickWidgetExtension" */;
+			buildConfigurationList = 4F5436161E73710D464314D3 /* configs */;
 			buildPhases = (
-				0CE75846211D17A5F3DF2BC4 /* Sources */,
-				8501E358E9C7181FB31C0841 /* Frameworks */,
-				57A642970A008D408ECAB1C6 /* Resources */,
+				E61C24095CB3B5EEE8B059D2 /* Sources */,
+				6B3EC4658E292B8E92FA13B0 /* Frameworks */,
+				F8FC1E2D13F628AAFB7429FC /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				088E963E60CE69D466F24DB8 /* TickWidget */,
-				07BDF86CC7E7B0AF0CD28C4B /* Shared */,
+				5CA9C03195125098367B51CC /* Kit */,
+				3832FB5182B299EC2D095EB1 /* TickBoth */,
+				9A3DC1FD2AA30554ADC6FF91 /* TickWidget */,
 			);
 			name = TickWidgetExtension;
 			packageProductDependencies = (
 			);
 			productName = TickWidgetExtension;
-			productReference = 37F4CD91CB3FB536C2468271 /* TickWidgetExtension.appex */;
+			productReference = 3D842F66D4574BC05E18FEBA /* TickWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F408DDC5F080141841584A0D /* Tape */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1790C9C48444DBB77EE4CFA0 /* configs */;
+			buildPhases = (
+				E90DF13498667CBEE0576DF2 /* Sources */,
+				0F565AB035E4FECFB0547689 /* Frameworks */,
+				995DAD951EC61F4F5BE70FFF /* Resources */,
+				13387C649E72ABAE54DFBDA9 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DB1746BE8A17362741B2F301 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5CA9C03195125098367B51CC /* Kit */,
+				CA7F1FFA472ACE087EA6BB79 /* TapeBoth */,
+				194B9F9AA4E445EC6B6D6CAD /* Tape */,
+			);
+			name = Tape;
+			packageProductDependencies = (
+			);
+			productName = Tape;
+			productReference = 6F578A283A444A21B1531840 /* Tape.app */;
+			productType = "com.apple.product-type.application";
+		};
+		608C50DDBDF2A9293FD8A989 /* TapeWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 911FAF7523A1B679B2A8F1F9 /* configs */;
+			buildPhases = (
+				49AA186C7F051FBE0A01A33E /* Sources */,
+				AC44DE34FB48A724FCC19720 /* Frameworks */,
+				AF027378D82BDC6C0BD788BB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5CA9C03195125098367B51CC /* Kit */,
+				CA7F1FFA472ACE087EA6BB79 /* TapeBoth */,
+				AA05B149B8245173C8A49B11 /* TapeWidget */,
+			);
+			name = TapeWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = TapeWidgetExtension;
+			productReference = 0F6D71CF0B586B752987D60D /* TapeWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		982EEC9B3D4045D925F82650 /* Tank */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 145DC236717DF540CA631F2B /* configs */;
+			buildPhases = (
+				38DFB57E91084100D66B4E11 /* Sources */,
+				CB4F4201BB9F763B2E4B3F3D /* Frameworks */,
+				79CC554684D644C6865A6AD4 /* Resources */,
+				4233077A1A47FEA75EF88A77 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D41D1DF388B316FE626FB780 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5CA9C03195125098367B51CC /* Kit */,
+				290A2C3F0EC2F1DDB0D9E7FE /* TankBoth */,
+				A52593B0C6D308B7FA10BCC3 /* Tank */,
+			);
+			name = Tank;
+			packageProductDependencies = (
+			);
+			productName = Tank;
+			productReference = EDD367DD525EABCC909AFC3B /* Tank.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2FAB11D1BFC787385E4CF568 /* TankWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1D6F2618F242DD86D32D4E14 /* configs */;
+			buildPhases = (
+				F0D844F27C31D09707C823D6 /* Sources */,
+				B9E9FA9BF6B31668BFA40102 /* Frameworks */,
+				EC826E4D1EEC8A269D0CB909 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5CA9C03195125098367B51CC /* Kit */,
+				290A2C3F0EC2F1DDB0D9E7FE /* TankBoth */,
+				A7DF87FC86688B55FDEDB67F /* TankWidget */,
+			);
+			name = TankWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = TankWidgetExtension;
+			productReference = FB0EB6C64E4FCDC1F8DD67B1 /* TankWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -145,43 +427,88 @@
 				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
-					778130C49534A4D32801D13D = {
+					D60D7F6253668FC79C7D8A7F = {
 						CreatedOnToolsVersion = 27.2;
 					};
-					A17A828D1D6BB2A53861BD06 = {
+					5F9D18F8938FDC2EF55824F0 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					F408DDC5F080141841584A0D = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					608C50DDBDF2A9293FD8A989 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					982EEC9B3D4045D925F82650 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					2FAB11D1BFC787385E4CF568 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
-			buildConfigurationList = FB0A9E0824BEDFF6DE8AA308 /* Build configuration list for PBXProject "Tick" */;
+			buildConfigurationList = 514A8C5D2F14C2481E46870B /* configs */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				he,
 				Base,
 			);
-			mainGroup = 4C217B7E49CE4218A745107D;
+			mainGroup = DB0F6F37EBEB6EA094891243;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = FB46F58F8184F1806BF249F6 /* Products */;
+			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				778130C49534A4D32801D13D /* Tick */,
-				A17A828D1D6BB2A53861BD06 /* TickWidgetExtension */,
+				D60D7F6253668FC79C7D8A7F /* Tick */,
+				5F9D18F8938FDC2EF55824F0 /* TickWidgetExtension */,
+				F408DDC5F080141841584A0D /* Tape */,
+				608C50DDBDF2A9293FD8A989 /* TapeWidgetExtension */,
+				982EEC9B3D4045D925F82650 /* Tank */,
+				2FAB11D1BFC787385E4CF568 /* TankWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		509E3C5AD660F43AEF16CAB4 /* Resources */ = {
+		0C6B47F7060A11E17D4FDCFD /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		57A642970A008D408ECAB1C6 /* Resources */ = {
+		F8FC1E2D13F628AAFB7429FC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		995DAD951EC61F4F5BE70FFF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF027378D82BDC6C0BD788BB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		79CC554684D644C6865A6AD4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC826E4D1EEC8A269D0CB909 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -191,14 +518,42 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A26B49697F3E690398527AAB /* Sources */ = {
+		B6EE3F7A4DBF629ABE6EDC5A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		0CE75846211D17A5F3DF2BC4 /* Sources */ = {
+		E61C24095CB3B5EEE8B059D2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E90DF13498667CBEE0576DF2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		49AA186C7F051FBE0A01A33E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		38DFB57E91084100D66B4E11 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0D844F27C31D09707C823D6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -208,15 +563,305 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		2254342BECCEAFBD04538E0A /* PBXTargetDependency */ = {
+		3B1E0DF9B05C9CE6CD6711E0 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A17A828D1D6BB2A53861BD06 /* TickWidgetExtension */;
-			targetProxy = 431387EB7262E1CFC79B125E /* PBXContainerItemProxy */;
+			target = 5F9D18F8938FDC2EF55824F0 /* TickWidgetExtension */;
+			targetProxy = 902483404F52F833BD2B9CF3 /* PBXContainerItemProxy */;
+		};
+		DB1746BE8A17362741B2F301 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 608C50DDBDF2A9293FD8A989 /* TapeWidgetExtension */;
+			targetProxy = 16F4BE01D43F6B53AC26C395 /* PBXContainerItemProxy */;
+		};
+		D41D1DF388B316FE626FB780 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2FAB11D1BFC787385E4CF568 /* TankWidgetExtension */;
+			targetProxy = 5DF4B196C33E0BF7FB0BA0D5 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		7243013AAD8BB7CED635553C /* Debug */ = {
+		66F2BF594F3F9FD8B1A49A77 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tick-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tick;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows friends you share with when you’re at the stop, on the bus or at school.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So friends see you’re on the bus without you opening the app. Only on school days, only around your trip.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Tells riding apart from standing at the stop.";
+			};
+			name = Debug;
+		};
+		0819E13ADF3754013B594873 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tick-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tick;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows friends you share with when you’re at the stop, on the bus or at school.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So friends see you’re on the bus without you opening the app. Only on school days, only around your trip.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Tells riding apart from standing at the stop.";
+			};
+			name = Release;
+		};
+		2E179514E7065F4A2C7A92CA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tick;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		280DC7924962E45B1ABD8840 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tick;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		8FFDAA0CCD3C3C56E336AB61 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tape;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tape-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tape;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Records your lessons. The sound stays on this phone.";
+				OTHER_LDFLAGS = "$(inherited) -lc++";
+			};
+			name = Debug;
+		};
+		24E8769A5BFDEEF2706C8C27 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tape;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tape-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tape;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Records your lessons. The sound stays on this phone.";
+				OTHER_LDFLAGS = "$(inherited) -lc++";
+			};
+			name = Release;
+		};
+		1ABBB57B83686A59191C2534 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tape.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tape;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		7A4DADB48224055C52B42ABB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tape.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tape;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		ECD66DA34FF45162E69E5F7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tank;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tank-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tank;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+			};
+			name = Debug;
+		};
+		8FE1EB99FDF7F7ED12E74F9A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tank;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Config/Tank-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tank;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+			};
+			name = Release;
+		};
+		C854B7C5B6EA61235209C59E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tank.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tank;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		9BD3D6F5EC537F7949B9ED53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tank.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Tank;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		80DB6ACE13380ADC3D86D6C5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -224,22 +869,22 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
 		};
-		5421742A60325CB4347096C3 /* Release */ = {
+		08723DE70035A45CE7E33CC1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -247,146 +892,82 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
 				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		18072FA40F77611435FE4400 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Tick;
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		3A839BD519C3F73086F48792 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Tick;
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
-		EFE804E11D1E4E4E9D476B13 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "TickWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Tick;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick.widget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		5DCABF8171BE944F7A9E0B33 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "TickWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Tick;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.rrgehbsb.tick.widget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		FB0A9E0824BEDFF6DE8AA308 /* Build configuration list for PBXProject "Tick" */ = {
+		0AB4C5B46A2FC768842AB6EF /* Build configuration list for PBXNativeTarget "Tick" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				7243013AAD8BB7CED635553C /* Debug */,
-				5421742A60325CB4347096C3 /* Release */,
+				66F2BF594F3F9FD8B1A49A77 /* Debug */,
+				0819E13ADF3754013B594873 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		AC573CC2B6EF8ABF3A944EA0 /* Build configuration list for PBXNativeTarget "Tick" */ = {
+		4F5436161E73710D464314D3 /* Build configuration list for PBXNativeTarget "TickWidgetExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				18072FA40F77611435FE4400 /* Debug */,
-				3A839BD519C3F73086F48792 /* Release */,
+				2E179514E7065F4A2C7A92CA /* Debug */,
+				280DC7924962E45B1ABD8840 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		362F4E0D71B40FB9C426D099 /* Build configuration list for PBXNativeTarget "TickWidgetExtension" */ = {
+		1790C9C48444DBB77EE4CFA0 /* Build configuration list for PBXNativeTarget "Tape" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				EFE804E11D1E4E4E9D476B13 /* Debug */,
-				5DCABF8171BE944F7A9E0B33 /* Release */,
+				8FFDAA0CCD3C3C56E336AB61 /* Debug */,
+				24E8769A5BFDEEF2706C8C27 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		911FAF7523A1B679B2A8F1F9 /* Build configuration list for PBXNativeTarget "TapeWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1ABBB57B83686A59191C2534 /* Debug */,
+				7A4DADB48224055C52B42ABB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		145DC236717DF540CA631F2B /* Build configuration list for PBXNativeTarget "Tank" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ECD66DA34FF45162E69E5F7D /* Debug */,
+				8FE1EB99FDF7F7ED12E74F9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1D6F2618F242DD86D32D4E14 /* Build configuration list for PBXNativeTarget "TankWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C854B7C5B6EA61235209C59E /* Debug */,
+				9BD3D6F5EC537F7949B9ED53 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		514A8C5D2F14C2481E46870B /* Build configuration list for PBXProject "Tick" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				80DB6ACE13380ADC3D86D6C5 /* Debug */,
+				08723DE70035A45CE7E33CC1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

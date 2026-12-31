@@ -5,53 +5,48 @@ import WidgetKit
 
 @main
 struct TickWidgetBundle: WidgetBundle {
-    init() { Fonts.register() }
     var body: some Widget {
         TripLiveActivity()
     }
 }
 
-/// Lock screen + Dynamic Island: "Leave in 4:12" counting down by itself.
+/// Lock screen + Dynamic Island: the trip, counting down by itself.
 struct TripLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripAttributes.self) { context in
             LockTripView(state: context.state)
-                .activityBackgroundTint(Color(hex: 0x0E0E10))
-                .activitySystemActionForegroundColor(Palette.accent)
+                .activityBackgroundTint(.black.opacity(0.55))
+                .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(s.stage == "leave" ? "Leave in" : "\(s.place.capitalized) in")
-                        .font(.geist(15, .medium)).foregroundStyle(.secondary)
-                        .padding(.leading, 6)
+                    Text(s.lead).font(.system(size: 17, weight: .medium)).foregroundStyle(.secondary).padding(.leading, 8).padding(.top, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(timerInterval: Date()...max(Date(), s.target), countsDown: true)
-                        .font(.mono(22, .semibold)).foregroundStyle(Palette.accent)
-                        .multilineTextAlignment(.trailing).monospacedDigit()
-                        .frame(maxWidth: 110, alignment: .trailing)
+                        .font(.system(size: 34, weight: .medium)).monospacedDigit().tracking(-1)
+                        .multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing).padding(.trailing, 8)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.headline).font(.geist(16, .semibold))
-                        Text(s.detail).font(.geist(14)).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        LiveRuler(from: s.from, to: s.target, height: 14)
+                        if let n = s.steps.first {
+                            Text("\(n.name) at \(n.at, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()), \(s.place) at \(s.arrive, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute())")
+                                .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 8).padding(.bottom, 4)
                 }
             } compactLeading: {
-                Image(systemName: s.stage == "leave" ? "figure.walk" : "bus.fill")
-                    .foregroundStyle(Palette.accent)
+                Image(systemName: s.stage == "leave" ? "figure.walk" : s.steps.first?.icon ?? "figure.walk").font(.system(size: 14, weight: .semibold))
             } compactTrailing: {
                 Text(timerInterval: Date()...max(Date(), s.target), countsDown: true)
-                    .font(.mono(14, .semibold)).monospacedDigit()
-                    .frame(maxWidth: 52)
-                    .foregroundStyle(Palette.accent)
+                    .font(.system(size: 15, weight: .semibold)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 54)
             } minimal: {
-                Image(systemName: "checkmark").foregroundStyle(Palette.accent)
+                Text(timerInterval: Date()...max(Date(), s.target), countsDown: true).font(.system(size: 11, weight: .semibold)).monospacedDigit()
             }
+            .keylineTint(.orange)
         }
     }
 }
-

@@ -36,12 +36,6 @@ final class Friends {
     @ObservationIgnored private var lastLoad = Date.distantPast
     @ObservationIgnored private var lastSent: (key: String, at: Date)? = nil
 
-    static let colors: [UInt32] = [0xFF8FB8, 0x8FC8FF, 0xB8F28F, 0xFFD36E, 0xC9A7FF, 0x7EE0D2]
-    func color(_ p: Person) -> UInt32 {
-        let i = (people.firstIndex(of: p) ?? abs(p.id.hashValue)) % Self.colors.count
-        return Self.colors[i]
-    }
-
     func attach(_ s: Supa) { supa = s }
     /// Demo of a brand-new account: no friends, nothing to load.
     func markEmptyDemo() { reset(); demoMode = true; loaded = true }
@@ -164,11 +158,13 @@ final class Friends {
 
     // MARK: sharing your trains (presence.trip, the website's v3 format)
 
-    func publish(_ app: AppModel) async {
+    func publish(_ app: AppModel, force: Bool = false) async {
         guard !demoMode, let uid = supa?.uid, app.shareTrip else { return }
-        guard let t = Self.weekPlan(app) else { return }
+        guard var t = Self.weekPlan(app) else { return }
+        // where you are on today's trip, in words (only from the ride detector or your own tap)
+        if let l = RideWatch.shared.live, l.dk == IL.today { t.set("live", l.json) }
         let key = String(data: t.data, encoding: .utf8) ?? ""
-        if let l = lastSent, l.key == key, Date().timeIntervalSince(l.at) < 30 * 60 { return }
+        if !force, let l = lastSent, l.key == key, Date().timeIntervalSince(l.at) < 30 * 60 { return }
         do {
             try await send("presence", [("on_conflict", "user_id")], method: "POST",
                            body: .arr([.obj(["user_id": .str(uid), "trip": t, "updated_at": .str(ISO8601DateFormatter().string(from: Date()))])]),
@@ -238,15 +234,41 @@ final class Friends {
     }
     static func train(_ s: [Seg]) -> Int? { s.first { $0.kind == "train" }?.at }
 
-    /// "bus 74 at 07:12, then the 07:49 train"
+    /// "Bus 74 at 07:12, train 07:49."
     static func planText(_ s: [Seg], dir: String) -> String {
-        let bus = s.first { $0.kind == "bus" }
-        let tr = train(s)
+        let tr = train(s).map { "train \(IL.hhmm($0))" }
         if dir == "to" {
-            let b = bus.map { "bus \($0.detail.split(separator: " ").first ?? "") at \(IL.hhmm($0.at)), then " } ?? "leave at \(IL.hhmm(s[0].at)), then "
-            return b + (tr.map { "the \(IL.hhmm($0)) train" } ?? "school")
+            let b = s.first { $0.kind == "bus" }.map { "Bus \($0.detail.split(separator: " ").first ?? "") at \(IL.hhmm($0.at))" }
+            return [b, tr.map { b == nil ? Moments.cap($0) : $0 }].compactMap { $0 }.joined(separator: ", ") + "."
         }
-        return "leave school \(IL.hhmm(s[0].at))" + (tr.map { ", the \(IL.hhmm($0)) train home" } ?? "")
+        return "Out at \(IL.hhmm(s[0].at))" + (tr.map { ", \($0)" } ?? "") + "."
+    }
+
+    struct Status { let text: String; let note: String; let live: Bool }
+
+    /// What a friend is really doing now, else their plan (and it says it's a plan).
+    func status(_ p: Person, dk: String, dir: String) -> Status {
+        let now = IL.nowMin
+        if let l = RideWatch.Live(trips[p.id]?["live"]), l.dk == IL.today {
+            let ago = max(0, Int(IL.now.timeIntervalSince(l.at) / 60))
+            let when = ago < 1 ? "just now" : "\(ago) min ago"
+            switch l.stage {
+            case "bus" where ago <= 50:
+                let eta = l.eta.map { $0 > now ? "At the station \(IL.hhmm($0))." : "Should be at the station." }
+                return Status(text: "On bus \(l.line ?? "")", note: eta ?? "Since \(when).", live: true)
+            case "train" where ago <= 40:
+                return Status(text: "On the \(l.line ?? "") train", note: l.eta.map { $0 > now ? "Gets off \(IL.hhmm($0))." : "Just got off." } ?? "", live: true)
+            case "rh" where ago <= 25: return Status(text: "At Rosh HaAyin North", note: "Got there \(when).", live: true)
+            case "hz" where ago <= 25: return Status(text: "At Herzliya station", note: "Got there \(when).", live: true)
+            case "school" where ago <= 120: return Status(text: "At school", note: "Got there \(when).", live: true)
+            case "left" where ago <= 25: return Status(text: "Left school", note: "\(Moments.cap(when)).", live: true)
+            case "home" where ago <= 60: return Status(text: "Home", note: "\(Moments.cap(when)).", live: true)
+            default: break
+            }
+        }
+        if let l = live(p), let place = l.place { return Status(text: place, note: l.ago < 1 ? "Just now." : "\(l.ago) min ago.", live: true) }
+        guard let g = leg(p, dk, dir) else { return Status(text: "No plan shared", note: "", live: false) }
+        return Status(text: Self.planText(g, dir: dir), note: "Their plan \(dk == IL.today ? "for today" : "for \(IL.whenMid(dk))").", live: false)
     }
 
     /// A fresh shared location (20 min or less), and where that is.
@@ -270,7 +292,6 @@ final class Friends {
         me = ("tom", "Tom")
         people = [Person(id: "n", fid: 1, username: "noa.k", name: "Noa"), Person(id: "d", fid: 2, username: "dan_l", name: "Dan"),
                   Person(id: "m", fid: 3, username: "maya", name: "Maya")]
-        locs = ["n": Loc(lat: 32.120865, lng: 34.934527, at: Date().addingTimeInterval(-120))]
     }
 
     /// Demo friends ride the trains around yours.
@@ -293,7 +314,14 @@ final class Friends {
                 if !day.isEmpty { days[dk] = .obj(day) }
             }
             guard !days.isEmpty else { return } // timetables not loaded yet: try again later
-            t[p.id] = .obj(["v": 3, "days": .obj(days)])
+            var o: [String: JSON] = ["v": 3, "days": .obj(days)]
+            // for the sample: Noa is on the bus, Dan is already at the station
+            if let m = app.morning(IL.today), IL.nowMin < m.pick.arrive, IL.nowMin > m.pick.leave - 40 {
+                var l = RideWatch.Live(stage: i == 0 ? "bus" : "rh", line: i == 0 ? "72" : nil, eta: i == 0 ? IL.nowMin + 17 : nil, dir: "to", dk: IL.today)
+                l.at = IL.now.addingTimeInterval(-60)
+                if i < 2 { o["live"] = l.json }
+            }
+            t[p.id] = .obj(o)
         }
         trips = t
     }
