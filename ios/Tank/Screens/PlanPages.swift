@@ -301,7 +301,7 @@ private struct LiftBody: View {
         Huge(text: Gym.num(top.w ?? top.r), unit: top.w == nil ? "reps" : l.gear == .hands ? "\(l.unit) each" : l.unit, value: top.w ?? top.r).animation(.snappy(duration: 0.18), value: i)
         Text("\(IL.daysFrom(p.dk) > -7 ? IL.when(p.dk) : IL.longDate(p.dk)): \(Gym.list(p.sets.map(\.r))) \(p.sets.count == 1 && p.sets[0].r == 1 ? "rep" : "reps").").face(.body).foregroundStyle(pal.dim).frame(minHeight: 34, alignment: .topLeading).padding(.top, -4)
         GeometryReader { g in
-            RulerFace(value: motor.value, perUnit: 13, step: 1, range: 0...Double(past.count - 1), handX: g.size.width - Look.side, height: 104, base: 72, hand: false, bars: true,
+            RulerFace(value: motor.value, perUnit: 13, step: 1, range: 0...Double(past.count - 1), handX: g.size.width - Look.side - 4.5, height: 104, base: 72, hand: false, bars: true,
                       mark: { u in
                           let k = min(past.count - 1, max(0, Int(u))), h = CGFloat((s[k] - lo) / (hi - lo))
                           return Mark(height: 10 + 44 * h, opacity: k == i ? 1 : 0.3)
