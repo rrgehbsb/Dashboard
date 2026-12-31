@@ -11,7 +11,7 @@ const DAY_S = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_L = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MON_S = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MON_L = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const ACC = '#FF5A1F';
+const ACC = '#FF5A1F'; // only saved with a new subject, for the old pages; nothing here is orange
 
 /* ================= words for dates and times ================= */
 const dnum = k => +k.slice(8, 10), mnum = k => +k.slice(5, 7), ynum = k => +k.slice(0, 4);
@@ -44,8 +44,8 @@ const subj = he => SUBJ[TT.norm(he)] || SUBJ[he] || he;
 
 /* ================= rows and state ================= */
 let dash, school, settings, food, gym;
-const S = { view: 'today', back: 'today', sheet: null, arg: null, undo: null, forTomorrow: false, weekOff: 0, open: {}, testsOnly: false, stopQ: '', email: '', step: 'class', lastDone: null, lastDoneAt: 0,
-  dayOpen: null, body: T.readJSON('tick:body') === 'food' ? 'food' : 'gym', gymPick: null, restEnd: 0, addText: '', addPick: null, calOpen: false, calMo: 0, added: [], addNote: '', foodNote: '', groupsOpen: false };
+const S = { view: 'today', back: 'today', sheet: null, arg: null, undo: null, forTomorrow: false, open: {}, stopQ: '', email: '', step: 'class', lastDone: null, lastDoneAt: 0,
+  frLook: null, frMoved: false, body: T.readJSON('tick:body') === 'food' ? 'food' : 'gym', gymPick: null, restEnd: 0, addText: '', addPick: null, calOpen: false, calMo: 0, added: [], addNote: '', foodNote: '', groupsOpen: false };
 const doneKey = 'tick:done:' + (T.DEMO ? 'demo' : 'x');
 let doneBlocks = new Set(T.readJSON(doneKey) || []);
 const saveDone = () => { const cut = T.addDays(T.todayKey(), -2); doneBlocks = new Set(Array.from(doneBlocks).filter(k => k >= cut)); T.writeJSON(doneKey, Array.from(doneBlocks)); };
@@ -441,7 +441,7 @@ function parse(raw, def) {
 }
 function preview(p) {
   const what = p.kind === 'todo' ? 'To-do' : p.kind === 'test' ? 'Test' : p.kind === 'food' ? 'Food' : 'Homework', d = T.daysFrom(p.dk);
-  return what + ' · ' + when(p.dk) + (d >= 2 && d < 7 ? ' ' + dnum(p.dk) + ' ' + MON_S[mnum(p.dk) - 1] : '') + (p.at != null ? ' at ' + hhmm(p.at) : '');
+  return what + ', ' + whenMid(p.dk) + (d >= 2 && d < 7 ? ' ' + dnum(p.dk) + ' ' + MON_S[mnum(p.dk) - 1] : '') + (p.at != null ? ' at ' + hhmm(p.at) : '');
 }
 
 /* ================= undo ================= */
@@ -460,64 +460,91 @@ function renderUndo() {
 }
 
 /* ================= the big sentence ================= */
+/* What Tick says about right now: a few words, one number, one line, one button.
+   The same words as the iPhone app (ios/Tick/Engine/Moment.swift): change one, change both. */
+const holidayName = t => /[\u0590-\u05FF]/.test(t) ? 'Holiday' : t;
+const low = s => /^(English|Hebrew|Arabic|French|Bible)/.test(s) ? s : lowFirst(s);
+const offAt = b => b.off != null ? b.off : b.at;
+function legsOf(w, dir) {
+  const l = [], bus = b => l.push({ at: b.at, end: offAt(b), kind: 'bus', name: 'Bus ' + b.line, home: b === w.bus });
+  const first = dir === 'to' ? w.bus : w.hzBus, last = dir === 'to' ? w.hzBus : w.bus;
+  if (first) bus(first);
+  l.push({ at: w.train.dep, end: w.train.arr, kind: 'train', name: dir === 'to' ? 'Train to Herzliya' : 'Train home' });
+  if (last) bus(last);
+  return l;
+}
+function realLessons(k) {
+  const v = TT.day(k, tts());
+  return (v ? v.periods : []).filter(x => x.items.length && x.status !== 'cancelled' && T.tm(x.start) != null && T.tm(x.end) != null)
+    .map(x => ({ start: T.tm(x.start), end: T.tm(x.end), name: Array.from(new Set(x.items.map(e => subj(e.subject)))).sort().slice(0, 2).map((n, i) => i ? low(n) : n).join(' or ') }));
+}
+const busLine = w => (w.bus ? 'Bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) : 'Train ' + hhmm(w.train.dep)) + '. At school ' + hhmm(w.arrive) + '.';
+function nextTrip(k) { for (let i = 1; i <= 4; i++) { const d = T.addDays(k, i), m = morning(d); if (m) return when(d) + ', leave at ' + hhmm(m.pick.leave) + '.'; } return null; }
+function firstLesson(k, now) { const f = realLessons(k)[0]; return !f ? '' : now >= f.start ? f.name + ' started at ' + hhmm(f.start) + '.' : f.name + ' first, at ' + hhmm(f.start) + '.'; }
+function afterIt(p, b) { const n = p.blocks.find(x => x.start >= b.end && x.kind !== 'wake'); return n ? 'Then ' + low(n.name) + (n.start - b.end > 20 ? ' at ' + hhmm(n.start) : '') + '.' : ''; }
+function tomorrowSays(k) {
+  for (let i = 1; i <= 4; i++) { const d = T.addDays(k, i), m = morning(d); if (m) return { lead: when(d) + ', leave at', clock: m.pick.leave, line: busLine(m.pick) }; }
+  return { lead: 'All done', clock: T.nowMin(), line: 'Nothing early tomorrow.' };
+}
 function hero(p, b, nowS) {
-  const k = p.dk, now = Math.floor(nowS / 60);
-  if (!b) {
-    const tm = morning(T.addDays(k, 1));
-    return { big: 'All done for today.', small: tm ? 'Tomorrow: leave at ' + hhmm(tm.pick.leave) + (tm.pick.bus ? ', bus ' + tm.pick.bus.line : '') + '.' : 'Nothing early tomorrow.' };
+  const k = p.dk, now = Math.floor(nowS / 60), left = m => m * 60 - nowS;
+  if (!b) return tomorrowSays(k);
+  const done = () => markDone(b, k);
+  if (!b.trip && b.kind !== 'school' && b.start - now > 75) {
+    const m = { lead: 'Free till', clock: b.start, line: 'Then ' + low(b.name) + (b.kind === 'study' ? ' for ' + span(b.end - b.start) : '') + '.' };
+    if (b.kind === 'sleep') { const n = nextTrip(k); m.line = n ? 'Then sleep. ' + n : 'Nothing planned.'; }
+    if (!p.times && p.holiday && now < 720) m.line = holidayName(p.holiday) + ', no school.';
+    return m;
   }
-  if (!b.trip && b.start - now > 75 && b.kind !== 'school') {
-    if (p.holiday && !p.times) return { big: 'No school today.', small: p.holiday };
-    if (b.kind === 'sleep') return { big: p.times ? 'Free time.' : 'Free day.', small: nextSchool(k) || 'Nothing planned. Add something below.' };
-    return { big: 'Free till ' + hhmm(b.start) + '.', small: 'Then ' + lowFirst(b.name) + (b.note ? ' · ' + b.note : '') + '.' };
-  }
-  if (b.kind === 'tripTo' || b.kind === 'tripHome') {
-    const tp = b.trip, w = tp.pick, to = tp.dir === 'to';
-    const riding = doneBlocks.has(k + '|ride-' + b.id) || now >= w.leave;
-    const secs = w.leave * 60 - nowS;
-    if (!riding) {
-      const cd = secs <= (to ? 90 : 45) * 60;
-      const big = cd ? 'Leave in ' + clock(secs) + '.' : (to ? 'Leave at ' + hhmm(w.leave) + '.' : 'Leave school ' + hhmm(w.leave) + '.');
-      let small, arrive;
-      if (to) {
-        small = w.bus ? 'Bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) + ' · train ' + hhmm(w.train.dep) : 'Train ' + hhmm(w.train.dep) + ' from Rosh HaAyin North';
-        const lv = w.bus && commute().home.stop ? C.liveBus(commute().home.stop, w.bus) : null;
-        if (lv && lv.live) small += lv.delay >= 2 ? ' · bus running ' + lv.delay + ' min late' : ' · bus on time';
-        const diff = w.arrive - tp.times.start;
-        arrive = ['At school ' + hhmm(w.arrive), diff < 0 ? (-diff) + ' min early' : diff === 0 ? 'right on time' : diff <= tp.times.lateOK ? diff + ' min late, that’s ok' : diff + ' min late', diff > tp.times.lateOK];
-      } else {
-        small = 'Train ' + hhmm(w.train.dep) + (w.bus ? ', then bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) : '');
-        arrive = ['Home ' + hhmm(w.arrive), w.leave - 20 > tp.times.end ? 'school ends ' + hhmm(tp.times.end) : 'after school', false];
-      }
-      return { big, small, arrive, cd, button: to ? 'On the bus' : 'On my way', change: tp, act: () => { doneBlocks.add(k + '|ride-' + b.id); saveDone(); offerUndo('On the way', () => { doneBlocks.delete(k + '|ride-' + b.id); saveDone(); render(); }); } };
-    }
-    if (to) {
-      const busStill = w.bus && w.bus.at > now;
-      const hz = w.hzKind === 'foot' ? 'then a ' + hzWalk() + ' min walk' : 'then bus ' + (w.hzBus ? w.hzBus.line : '') + (w.hzNick ? ' (' + w.hzNick + ')' : '');
-      return { big: 'School at ' + hhmm(w.arrive) + '.', small: busStill ? 'Bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) + ', train ' + hhmm(w.train.dep) : 'Train ' + hhmm(w.train.dep) + ', ' + hz, button: 'I’m there', change: busStill ? tp : null, act: () => markDone(b, k) };
-    }
-    return { big: 'Home by ' + hhmm(w.arrive) + '.', small: 'Train ' + hhmm(w.train.dep) + (w.bus ? ' · bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) : ''), button: 'I’m home', act: () => markDone(b, k) };
-  }
+  if (b.kind === 'tripTo' || b.kind === 'tripHome') return tripSays(b, k, nowS);
   if (b.kind === 'school') {
-    const v = TT.day(k, tts()), real = v ? v.periods.filter(x => x.items.length && x.status !== 'cancelled') : [];
-    const names = x => x.items.map(e => subj(e.subject)).join(' / ');
-    if (now < b.start) return { big: 'School at ' + hhmm(b.start) + '.', small: real[0] ? 'First: ' + names(real[0]) : '' };
-    let small = '';
-    const cur = real.find(x => T.tm(x.start) <= now && now < T.tm(x.end)), nxt = real.find(x => T.tm(x.start) > now);
-    if (cur) small = 'Now: ' + names(cur) + (nxt ? ' · then ' + names(nxt) : '');
-    else if (nxt) small = 'Break. Next: ' + names(nxt) + ' at ' + nxt.start;
-    const ch = v && v.published ? v.periods.filter(x => ['changed', 'cancelled', 'added'].indexOf(x.status) >= 0).length : 0;
-    if (ch) small += (small ? ' · ' : '') + ch + (ch === 1 ? ' change' : ' changes') + ' today';
-    return { big: 'School till ' + hhmm(b.end) + '.', small, button: 'Done', act: () => markDone(b, k) };
+    const l = realLessons(k), out = 'Out at ' + hhmm(b.end) + '.';
+    if (now < b.start) return { lead: 'School in', count: left(b.start), line: firstLesson(k, now) };
+    const i = l.findIndex(x => x.start <= now && now < x.end);
+    if (i >= 0) {
+      let j = i; // double lessons count as one
+      while (j + 1 < l.length && l[j + 1].name === l[i].name && l[j + 1].start - l[j].end <= 5) j++;
+      return j === l.length - 1 ? { lead: 'Out in', count: left(l[j].end), line: l[i].name + ' is the last one.' }
+        : { lead: l[i].name + ' ends in', count: left(l[j].end), line: 'Then ' + low(l[j + 1].name) + '. ' + out };
+    }
+    const n = l.find(x => x.start > now);
+    return n ? { lead: 'Break ends in', count: left(n.start), line: 'Then ' + low(n.name) + '. ' + out } : { lead: 'Out in', count: left(b.end), line: '' };
   }
-  if (b.kind === 'study') return { big: now >= b.start ? b.name + ' till ' + hhmm(b.end) + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: cap(b.note) + (studyFirst() ? '. Hobbies after.' : '.'), button: 'Done', act: () => markDone(b, k) };
-  if (b.kind === 'routine') return { big: now >= b.start ? b.name + ' till ' + hhmm(b.end) + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: '', button: now >= b.start ? 'Done' : null, act: () => markDone(b, k) };
-  if (b.kind === 'task') {
-    if (now < b.start && b.name.length > 18) return { big: 'Free till ' + hhmm(b.start) + '.', small: 'Then ' + lowFirst(b.name) + '.' };
-    return { big: now >= b.start ? b.name + '.' : b.name + ' at ' + hhmm(b.start) + '.', small: now >= b.start ? 'Since ' + hhmm(b.start) : '', button: 'Done', act: () => toggle(b.todo) };
+  if (b.kind === 'study') {
+    const why = b.note ? cap(b.note.split(' · ').pop()) + '.' : '';
+    return now >= b.start ? { lead: b.name, count: left(b.end), line: why, button: 'Done', act: done } : { lead: b.name + ' in', count: left(b.start), line: 'For ' + span(b.end - b.start) + '. ' + why, button: 'Done', act: done };
   }
-  if (b.kind === 'sleep') return { big: now >= b.start ? 'Time to sleep.' : 'Sleep at ' + hhmm(b.start) + '.', small: cap(b.note) + '.' };
-  return { big: b.name };
+  if (b.kind === 'routine') return now >= b.start ? { lead: b.name + ' till', clock: b.end, line: afterIt(p, b) } : { lead: b.name + ' in', count: left(b.start), line: 'Till ' + hhmm(b.end) + '.' };
+  if (b.kind === 'task') return now >= b.start ? { lead: b.name, clock: b.start, line: afterIt(p, b), button: 'Done', act: () => toggle(b.todo) } : { lead: b.name + ' in', count: left(b.start), line: 'At ' + hhmm(b.start) + '.', button: 'Done', act: () => toggle(b.todo) };
+  if (b.kind === 'sleep') {
+    const m = morning(T.addDays(k, 1));
+    if (now >= b.start && m) return { lead: 'Sleep. Leave at', clock: m.pick.leave, line: busLine(m.pick) };
+    return { lead: now >= b.start ? 'Time to sleep' : 'Sleep at', clock: b.start, line: nextTrip(k) || 'Nothing early tomorrow.' };
+  }
+  return tomorrowSays(k);
+}
+function tripSays(b, k, nowS) {
+  const tp = b.trip, w = tp.pick, to = tp.dir === 'to', now = Math.floor(nowS / 60), left = m => m * 60 - nowS, key = k + '|ride-' + b.id;
+  const tapped = doneBlocks.has(key), there = (to ? 'at school ' : 'home ') + hhmm(w.arrive), base = { trip: tp, change: tp };
+  if (!tapped && now < w.leave) {
+    const s = left(w.leave), soon = s <= (to ? 90 : 45) * 60, m = Object.assign({ lead: to ? 'Leave at' : 'Leave school at', clock: w.leave, line: '' }, base);
+    if (soon) Object.assign(m, { lead: 'Leave in', clock: null, count: s, button: to ? 'On the bus' : 'On my way', act: () => { doneBlocks.add(key); saveDone(); offerUndo('You’re on the way', () => { doneBlocks.delete(key); saveDone(); render(); }); } });
+    if (to) {
+      const lv = w.bus && commute().home.stop ? C.liveBus(commute().home.stop, w.bus) : null, d = w.arrive - tp.times.start;
+      if (lv && lv.live && lv.delay >= 2) { m.line = 'Bus ' + w.bus.line + ' is ' + lv.delay + ' min late, so ' + hhmm(w.bus.at + lv.delay) + '.'; m.tell = true; }
+      if (d > tp.times.lateOK) { m.line += (m.line ? ' ' : '') + 'That’s ' + d + ' min late for school.'; m.tell = true; }
+    }
+    return m;
+  }
+  // on the way: always counting to the next thing you have to do
+  let legs = legsOf(w, tp.dir);
+  const aboard = tapped && to ? legs.find(l => l.home) : null;
+  if (aboard && aboard.at > now) legs = legs.filter(l => l !== aboard);
+  const next = legs.find(l => l.at * 60 > nowS), on = legs.find(l => l.at * 60 <= nowS && nowS < l.end * 60);
+  if (next && on && on.kind === 'train') return Object.assign({ lead: 'Off the train in', count: left(on.end), line: '' }, base);
+  if (next) return Object.assign({ lead: (next.kind === 'train' ? 'Train' : next.name) + ' in', count: left(next.at), line: '' }, base);
+  if (on) return Object.assign({ lead: on.kind === 'train' ? 'Off the train in' : 'Off ' + low(on.name) + ' in', count: left(on.end), line: '' }, base);
+  return Object.assign({ lead: to ? 'School in' : 'Home in', count: left(w.arrive), line: to ? firstLesson(k, now) : '', tell: to }, base);
 }
 function nextSchool(k) {
   for (let i = 1; i <= 4; i++) { const d = T.addDays(k, i), m = morning(d); if (m) return when(d) + ': leave at ' + hhmm(m.pick.leave) + (m.pick.bus ? ', bus ' + m.pick.bus.line : '') + '.'; }
@@ -795,7 +822,12 @@ async function publishTrip() {
   const t = weekPlan(); if (!t) return;
   const key = JSON.stringify(t);
   if (FR.sent && FR.sent.key === key && Date.now() - FR.sent.at < 30 * 60e3) return;
-  try { await q(sb => sb.from('presence').upsert({ user_id: T.uid(), trip: t, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })); FR.sent = { key, at: Date.now() }; } catch (e) {}
+  try {
+    // your iPhone writes "on bus 72" into the same row: keep it
+    const mine = await q(sb => sb.from('presence').select('trip').eq('user_id', T.uid()).maybeSingle()), live = mine && mine.trip && mine.trip.live;
+    if (live && live.dk === T.todayKey()) t.live = live;
+    await q(sb => sb.from('presence').upsert({ user_id: T.uid(), trip: t, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })); FR.sent = { key, at: Date.now() };
+  } catch (e) {}
 }
 async function setShare(on) {
   settings.set('shareTrip', !!on); FR.sent = null;
@@ -809,9 +841,9 @@ function legOf(p, k, dir) {
 const trainOf = l => { const x = l && l.find(s => s[1] === 'train'); return x ? x[0] : null; };
 const okOf = (p, k, dir) => { const t = FR.trips[p.id]; return !!(t && t.days && t.days[k] && t.days[k][dir === 'to' ? 'ok' : 'okHome']); };
 function planText(l, dir) {
-  const bus = l.find(s => s[1] === 'bus'), tr = trainOf(l);
-  if (dir === 'to') return (bus ? 'bus ' + String(bus[2]).split(' ')[0] + ' at ' + hhmm(bus[0]) + ', then ' : 'leave at ' + hhmm(l[0][0]) + ', then ') + (tr != null ? 'the ' + hhmm(tr) + ' train' : 'school');
-  return 'leave school ' + hhmm(l[0][0]) + (tr != null ? ', the ' + hhmm(tr) + ' train home' : '');
+  const bus = l.find(s => s[1] === 'bus'), tr = trainOf(l), t = tr != null ? 'train ' + hhmm(tr) : '';
+  if (dir === 'to') return cap([bus ? 'bus ' + String(bus[2]).split(' ')[0] + ' at ' + hhmm(bus[0]) : '', t].filter(Boolean).join(', ')) + '.';
+  return 'Out at ' + hhmm(l[0][0]) + (t ? ', ' + t : '') + '.';
 }
 function liveOf(p) {
   const l = FR.locs[p.id]; if (!l || l.lat == null || !l.loc_at) return null;
@@ -821,6 +853,23 @@ function liveOf(p) {
   if (C.dist(ll, C.HZ_LL) < 350) return { age, place: 'At Herzliya station', stage: 5 };
   if (C.dist(ll, C.SCHOOL.main.ll) < 220) return { age, place: 'At school', stage: 7 };
   return { age, place: null, stage: null };
+}
+/* What a friend is really doing now (their iPhone says it), else a fresh shared location, else their plan. */
+function friendStatus(p, r) {
+  const l = (FR.trips[p.id] || {}).live, now = T.nowMin();
+  if (l && l.dk === T.todayKey() && l.at) {
+    const ago = Math.max(0, Math.floor((Date.now() - l.at) / 60e3)), w = ago < 1 ? 'just now' : ago + ' min ago', got = 'Got there ' + w + '.', is = (s, max) => l.stage === s && ago <= max;
+    if (is('bus', 50)) return { live: true, text: 'On bus ' + (l.line || ''), note: l.eta == null ? 'Since ' + w + '.' : l.eta > now ? 'At the station ' + hhmm(l.eta) + '.' : 'Should be at the station.' };
+    if (is('train', 40)) return { live: true, text: 'On the ' + (l.line || '') + ' train', note: l.eta == null ? '' : l.eta > now ? 'Gets off ' + hhmm(l.eta) + '.' : 'Just got off.' };
+    if (is('rh', 25)) return { live: true, text: 'At Rosh HaAyin North', note: got };
+    if (is('hz', 25)) return { live: true, text: 'At Herzliya station', note: got };
+    if (is('school', 120)) return { live: true, text: 'At school', note: got };
+    if (is('left', 25)) return { live: true, text: 'Left school', note: cap(w) + '.' };
+    if (is('home', 60)) return { live: true, text: 'Home', note: cap(w) + '.' };
+  }
+  const f = liveOf(p); if (f && f.place) return { live: true, text: f.place, note: f.age < 1 ? 'Just now.' : f.age + ' min ago.' };
+  const g = legOf(p, r.dk, r.dir); if (!g) return { live: false, text: 'No plan shared', note: '' };
+  return { live: false, text: planText(g, r.dir), note: 'Their plan for ' + (r.dk === T.todayKey() ? 'today' : whenMid(r.dk)) + '.' };
 }
 // Before 12:45 the way to school, then the way home, then the next school morning.
 function ride() {
@@ -832,11 +881,10 @@ function ride() {
 }
 function checkSwitches() {
   const r = ride(), mine = r.mine ? r.mine.pick.train.dep : null, seen = T.readJSON('tick:seenTrains') || {};
-  FR.people.forEach((p, i) => {
+  FR.people.forEach(p => {
     const t = trainOf(legOf(p, r.dk, r.dir)); if (t == null) return;
     const key = p.id + '|' + r.dk + '|' + r.dir;
     if (seen[key] != null && seen[key] !== t && t !== mine) FR.alert = { p, t };
-    if (T.DEMO && !FR.alert && i === 0 && t !== mine) FR.alert = { p, t };
     seen[key] = t;
   });
   Object.keys(seen).forEach(k => { if ((k.split('|')[1] || '') < T.addDays(T.todayKey(), -1)) delete seen[k]; });
@@ -861,6 +909,8 @@ function demoFriends() {
     }
     if (Object.keys(days).length) FR.trips[p.id] = { v: 3, days };
   });
+  const r = ride(), on = (id, o) => { if (r.dir === 'to' && r.dk === T.todayKey() && FR.trips[id]) FR.trips[id].live = Object.assign({ dir: 'to', dk: r.dk }, o); };
+  on('n', { stage: 'bus', line: '72', eta: T.nowMin() + 17, at: Date.now() - 5 * 60e3 }); on('d', { stage: 'rh', at: Date.now() - 60e3 });
   checkSwitches();
 }
 
@@ -871,10 +921,19 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
-  tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  bus: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V19a1.5 1.5 0 0 1-3 0v-1H7v1a1.5 1.5 0 0 1-3 0v-1.3A2 2 0 0 1 3 16V6a3 3 0 0 1 3-3zm-.8 3.2v5.6h13.6V6.2zM7.3 13.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm9.4 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
+  train: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.5 3h9A3.5 3.5 0 0 1 20 6.5v8a3 3 0 0 1-2.3 2.9L19.6 21h-2.5l-1.1-2.1H8L6.9 21H4.4l1.9-3.6A3 3 0 0 1 4 14.5v-8A3.5 3.5 0 0 1 7.5 3zM6.2 6.4v4.6h4.9V6.4zm6.7 0v4.6h4.9V6.4zM8 12.9a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
+  book: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M11.2 6.3C9.6 5 7.2 4.4 4 4.4c-.6 0-1 .4-1 1v11.4c0 .6.4 1 1 1 3 0 5.4.6 7.2 1.9zM12.8 6.3v13.4c1.8-1.3 4.2-1.9 7.2-1.9.6 0 1-.4 1-1V5.4c0-.6-.4-1-1-1-3.2 0-5.6.6-7.2 1.9z"/></svg>',
+  pencil: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M15.2 4.6l4.2 4.2L8.2 20l-5 .8.8-5zM16.6 3.2a2 2 0 0 1 2.8 0l1.4 1.4a2 2 0 0 1 0 2.8l-.6.6L16 3.8z"/></svg>',
+  star: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  home: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.8l9.4 8-1.4 1.6-1-.8V20a1 1 0 0 1-1 1h-4v-6h-4v6H6a1 1 0 0 1-1-1v-8.4l-1 .8-1.4-1.6z"/></svg>',
+  week: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 3v1.5H5.5A2.5 2.5 0 0 0 3 7v11.5A2.5 2.5 0 0 0 5.5 21h13a2.5 2.5 0 0 0 2.5-2.5V7a2.5 2.5 0 0 0-2.5-2.5H17V3h-2v1.5H9V3zm-2 7h14v8.5a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5z"/></svg>',
+  bell: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 6.5h2.4a1 1 0 0 1 1 1V11h5.2V7.5a1 1 0 0 1 1-1H18a1 1 0 0 1 1 1V9h1.2a.8.8 0 0 1 .8.8v4.4a.8.8 0 0 1-.8.8H19v1.5a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1V13H9.4v3.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V15H3.8a.8.8 0 0 1-.8-.8V9.8a.8.8 0 0 1 .8-.8H5V7.5a1 1 0 0 1 1-1z"/></svg>',
+  people: '<svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M9 11.5A3.75 3.75 0 1 0 9 4a3.75 3.75 0 0 0 0 7.5zM2 19c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1zM16.5 11.6a3.2 3.2 0 1 0-1.3-6.1 5.3 5.3 0 0 1-.3 5.6c.5.3 1 .5 1.6.5zM17.9 20H21c.6 0 1-.4 1-1 0-2.9-2.3-5-5.6-5.3 1.2 1.3 1.9 3 1.9 5.3 0 .4-.1.7-.4 1z"/></svg>'
 };
 const avatarBtn = () => '<button type="button" class="avatar" data-act="you" aria-label="You and settings">' + esc(name().charAt(0).toUpperCase()) + '</button>';
-const pageHead = (title, sub) => '<header class="phead"><div><h1 class="title">' + esc(title) + '</h1>' + (sub ? '<p class="range">' + esc(sub) + '</p>' : '') + '</div>' + avatarBtn() + '</header>';
+const pageHead = title => '<header class="phead"><h1 class="title">' + esc(title) + '</h1>' + avatarBtn() + '</header>';
 const iso = s => '⁨' + s + '⁩';
 const stepRow = (label, note, val, unit, act) => '<div class="srow2"><span class="sl"><span>' + esc(label) + '</span>' + (note ? '<span class="sn">' + esc(note) + '</span>' : '') + '</span><button type="button" class="rnd" data-act="' + act + '" data-v="-1" aria-label="Less">−</button><b class="sv">' + esc(val + (unit ? ' ' + unit : '')) + '</b><button type="button" class="rnd" data-act="' + act + '" data-v="1" aria-label="More">+</button></div>';
 const switchRow = (label, note, on, act, v) => '<button type="button" class="srow2 sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + (v ? ' data-v="' + esc(v) + '"' : '') + '><span class="sl"><span>' + esc(label) + '</span>' + (note ? '<span class="sn">' + esc(note) + '</span>' : '') + '</span><i></i></button>';
@@ -887,62 +946,25 @@ function keepTyping(fn) {
 
 /* ---------- Week ---------- */
 function renderWeek() {
-  const today = T.todayKey(), sun = T.addDays(today, -T.weekday(today)), days = [0, 1, 2, 3, 4, 5, 6].map(i => T.addDays(sun, i)), sat = days[6];
-  const items = schoolItems(sun, 220).filter(x => !x.done), late = lateHw();
-  const range = mnum(sun) === mnum(sat) ? dnum(sun) + '–' + dnum(sat) + ' ' + MON_L[mnum(sun) - 1] : dnum(sun) + ' ' + MON_L[mnum(sun) - 1] + ' – ' + dnum(sat) + ' ' + MON_L[mnum(sat) - 1];
-  if (S.dayOpen === null) S.dayOpen = today;
-  let h = '<div class="week">' + pageHead('This week', range) + focusBlock(items.filter(x => x.dk >= today)) + '<div class="wdays">';
-  const now = T.nowMin(), pct = m => Math.max(0, Math.min(100, (m - 360) / 1020 * 100));
-  days.forEach(k => {
-    const isT = k === today, past = k < today, open = S.dayOpen === k, p = buildPlan(k), blocks = p.blocks.filter(b => b.kind !== 'wake' && b.kind !== 'sleep');
-    const its = items.filter(x => x.dk === k && !(past && x.kind === 'hw')), lates = isT ? late : [], first = p.times ? p.times.start : 480;
-    const parts = its.map(x => x.kind === 'test' ? x.title : x.title + ' due').concat(lates.map(x => x.title + ' was due ' + whenMid(x.dk)), blocks.filter(b => ['school', 'study', 'routine', 'task'].indexOf(b.kind) >= 0).map(b => b.name + ' ' + hhmm(b.start)));
-    const sum = parts.length ? parts.map(iso).join(' · ') : (p.holiday ? 'No school · ' + iso(p.holiday) : 'Free day');
-    const strip = '<span class="mstrip"><i class="track"></i>' + blocks.map(b => '<i class="seg" style="left:' + pct(b.start).toFixed(2) + '%;width:' + Math.max(0.8, pct(b.end) - pct(b.start)).toFixed(2) + '%;background:' + (past ? 'var(--ink)' : isT ? (b.end <= now ? 'var(--ink)' : b.start <= now + 90 ? 'var(--acc)' : 'var(--future)') : 'var(--future)') + '"></i>').join('') +
-      its.map(x => '<i class="due" style="left:' + pct(x.kind === 'test' ? first + 45 : first).toFixed(2) + '%"></i>').join('') + '</span>';
-    h += '<div class="wday"><button type="button" class="wrow" data-act="dayopen" data-v="' + k + '" aria-expanded="' + open + '"><span class="wdn"><b class="' + (isT ? 'acc' : '') + '">' + (isT ? 'Today' : DAY_S[T.weekday(k)]) + '</b><span>' + dnum(k) + '</span></span><span class="wmid">' + strip + '<span class="wsum' + (past ? ' past' : '') + '">' + esc(sum) + '</span></span><span class="ring' + (open ? ' on' : '') + '">' + ICON.chev + '</span></button>';
-    if (open) {
-      const rows = blocks.map(b => ({ t: b.start, n: b.kind === 'tripTo' ? 'Leave · ' + b.name : b.kind === 'tripHome' ? 'Ride home · home ' + hhmm(b.end) : b.kind === 'task' ? b.name : b.name + ' until ' + hhmm(b.end), due: false }))
-        .concat(its.map(x => ({ t: x.kind === 'test' ? first + 45 : first, n: x.kind === 'test' ? x.title : x.title + ' due', due: true, it: x })), lates.map(x => ({ t: -1, n: x.title + ' was due ' + whenMid(x.dk), due: true, it: x })))
-        .concat(todos(k).filter(t => !t.done && t.at == null).map(t => ({ t: 1440, n: t.text, due: false }))).sort((a, b) => a.t - b.t);
-      h += '<div class="wopen">' + (rows.length ? rows.map(r => '<div class="wit' + (r.it ? ' irow" data-id="' + esc(r.it.id) : '') + '"><span>' + (r.t >= 1440 || r.t < 0 ? '' : hhmm(r.t)) + '</span>' + (r.it ? '<button type="button" class="due" data-act="imenu" aria-label="' + esc(r.n) + ': options">' + esc(r.n) + '</button>' + (r.it.kind === 'hw' ? '<button type="button" class="ul" data-act="hwtick" aria-label="' + esc(r.it.title) + ': done">Done</button>' : '') : '<span>' + esc(r.n) + '</span>') + '</div>').join('') : '<div class="wit"><span></span><span class="dim">Nothing planned</span></div>') + '</div>';
-    }
-    h += '</div>';
-  });
-  h += '</div>' + comingUp(items.filter(x => x.dk > sat)) + '</div>';
-  $('#main').innerHTML = h;
+  const today = T.todayKey(), days = [0, 1, 2, 3, 4, 5, 6].map(i => T.addDays(today, i)), later = schoolItems(today, 126).filter(x => !x.done && x.dk > days[6]), all = !!S.open.later;
+  $('#main').innerHTML = '<div class="week">' + pageHead('Week') + days.map(dayLine).join('') +
+    (later.length ? '<section class="later"><h2 class="sec">Later</h2>' + (all ? later : later.slice(0, 6)).map(t => '<button type="button" class="lrow irow" data-id="' + esc(t.id) + '" data-act="imenu"><span class="' + (t.kind === 'test' ? '' : 'dim') + '">' + esc(t.title) + '</span><span class="lr">' + esc(shortDate(t.dk)) + '</span></button>').join('') +
+      (later.length > 6 ? '<button type="button" class="morel" data-act="grp" data-v="later">' + (all ? 'Show fewer' : (later.length - 6) + ' more') + '</button>' : '') + '</section>' : '') + '</div>';
 }
-function focusBlock(items) {
-  const test = items.find(x => x.kind === 'test' && T.daysFrom(x.dk) <= 7);
-  if (!test) return '<div class="focus empty"></div>';
-  const sessions = [3, 2, 1].map(d => { const k = T.addDays(test.dk, -d), b = buildPlan(k).blocks.find(x => x.id === 'study-' + test.id); return b ? { k, mins: b.end - b.start, done: doneBlocks.has(k + '|' + b.id) || k < T.todayKey() || (k === T.todayKey() && T.nowMin() >= b.end) } : null; }).filter(Boolean);
-  const total = sessions.reduce((a, s) => a + s.mins, 0), next = sessions.findIndex(s => !s.done), also = items.find(x => x.id !== test.id && T.daysFrom(x.dk) <= 7);
-  const hrs = m => m % 60 === 0 ? m / 60 + ' h' : m < 60 ? m + ' min' : (m / 60) + ' h';
-  return '<div class="focus"><p class="ft"><i class="dot acc"></i>' + esc(test.title + ', ' + whenMid(test.dk)) + '</p>' +
-    (sessions.length ? '<p class="fs">' + esc(hrs(total) + ' of study planned' + (studyFirst() ? ', before your hobbies' : '') + ': ' + sessions.map(s => DAY_S[T.weekday(s.k)] + ' ' + hrs(s.mins)).join(' · ')) + '</p><div class="fbar" role="img" aria-label="Study progress: ' + sessions.filter(s => s.done).length + ' of ' + sessions.length + ' sessions done">' + sessions.map((s, i) => '<i style="flex:' + s.mins + ';background:' + (s.done ? 'var(--ink)' : i === next ? 'var(--acc)' : 'var(--future)') + '"></i>').join('') + '</div>'
-      : '<p class="fs">' + (T.daysFrom(test.dk) <= 0 ? 'Good luck.' : 'No study time fits before it. Change your study hours on the You page.') + '</p>') +
-    (also ? '<p class="fa">Also: ' + esc(also.title + ' ' + (also.kind === 'hw' ? 'due ' : '') + whenMid(also.dk)) + '</p>' : '') + '</div>';
+/* A day squeezed into one bar, 06:00 to midnight: school is white, your own things grey, trips darker. What's over is dim. */
+function skyline(p, now) {
+  const x = m => (Math.min(1440, Math.max(360, m)) - 360) / 10.8;
+  return '<span class="sky" aria-hidden="true">' + p.blocks.filter(b => b.kind !== 'wake' && b.kind !== 'sleep').map(b => {
+    const c = b.kind === 'school' ? 'a' : b.trip ? 'c' : 'b', cut = Math.min(b.end, Math.max(b.start, now || 0));
+    return [[b.start, cut, ' o'], [cut, b.end, '']].filter(s => x(s[1]) - x(s[0]) > 0.15).map(s => '<i class="' + c + s[2] + '" style="left:' + x(s[0]).toFixed(2) + '%;width:' + (x(s[1]) - x(s[0])).toFixed(2) + '%"></i>').join('');
+  }).join('') + '</span>';
 }
-function comingUp(items) {
-  const l = S.testsOnly ? items.filter(x => x.kind === 'test') : items, today = T.todayKey(), ns = T.addDays(today, 7 - T.weekday(today)), later = T.addDays(ns, 14), groups = [];
-  const spanS = (a, b) => mnum(a) === mnum(b) ? dnum(a) + '–' + dnum(b) + ' ' + MON_S[mnum(a) - 1] : dnum(a) + ' ' + MON_S[mnum(a) - 1] + ' – ' + dnum(b) + ' ' + MON_S[mnum(b) - 1];
-  l.forEach(it => {
-    let lab;
-    if (it.dk < T.addDays(ns, 7)) lab = 'Next week · ' + spanS(ns, T.addDays(ns, 6));
-    else if (it.dk < later) lab = spanS(T.addDays(ns, 7), T.addDays(ns, 13));
-    else { const mo = mnum(it.dk), y = ynum(it.dk); lab = (mo === mnum(later) && y === ynum(later) ? 'Later in ' + MON_L[mo - 1] : MON_L[mo - 1]) + (y !== ynum(today) ? ' ' + y : ''); }
-    let g = groups.find(x => x.lab === lab); if (!g) groups.push(g = { lab, items: [] });
-    g.items.push(it);
-  });
-  let h = '<section class="coming"><div class="chead2"><h2>Coming up</h2><span class="uchoice" role="radiogroup" aria-label="Show"><button type="button" role="radio" aria-checked="' + !S.testsOnly + '" class="' + (S.testsOnly ? '' : 'on') + '" data-act="testsonly" data-v="0">Everything</button><button type="button" role="radio" aria-checked="' + S.testsOnly + '" class="' + (S.testsOnly ? 'on' : '') + '" data-act="testsonly" data-v="1">Tests only</button></span></div>';
-  if (!l.length) h += '<p class="empty">' + (tts().cls ? 'Nothing yet. Tests from your class calendar show up here by themselves.' : 'Nothing yet. Add tests and homework with the round +.') + '</p>';
-  groups.forEach(g => {
-    const open = !!S.open[g.lab];
-    h += '<div class="cgrp"><p class="cl">' + esc(g.lab) + '</p>' +
-      (open ? g.items : g.items.slice(0, 3)).map(it => '<div class="crow irow" data-id="' + esc(it.id) + '"><span class="cd">' + esc(shortDate(it.dk)) + '</span><button type="button" class="cn" data-act="imenu" aria-label="' + esc(it.title) + ': options"><span class="cnm"><i class="dot' + (it.kind === 'test' ? ' acc' : '') + '"></i>' + esc(it.title) + '</span><span class="cs">' + (it.cal ? 'school calendar' : 'you added it') + (it.kind === 'test' && T.daysFrom(it.dk) <= 3 ? ' · study plan ready' : '') + '</span></button></div>').join('') +
-      (g.items.length > 3 ? '<button type="button" class="cmore" data-act="grp" data-v="' + esc(g.lab) + '">' + (open ? 'Show fewer' : (g.items.length - 3) + ' more in ' + esc(g.lab.split(' · ')[0].replace('Later in ', ''))) + '</button>' : '') + '</div>';
-  });
-  return h + '</section>';
+function dayLine(k) {
+  const p = buildPlan(k), isT = k === T.todayKey(), its = schoolItems(k, 0).filter(x => !x.done && x.dk === k).concat(isT ? lateHw() : []);
+  const from = p.morning ? p.morning.pick.leave : p.times ? p.times.start : null, hw = its.filter(x => x.kind === 'hw'), todo = todos(k).filter(t => !t.done).length;
+  const out = its.filter(x => x.kind === 'test').map(x => x.title).concat(p.blocks.filter(b => b.kind === 'study' || b.kind === 'routine').map(b => b.name + ' ' + hhmm(b.start)), hw.length === 1 ? [hw[0].title] : hw.length ? [hw.length + ' homework'] : [], todo ? [todo + ' to do'] : []);
+  return '<button type="button" class="dayl" data-act="dayopen" data-v="' + k + '"><span class="dlh"><b>' + esc(when(k)) + '</b><span>' + esc(from != null ? hhmm(from) + ' to ' + hhmm(p.times.end) : p.holiday ? holidayName(p.holiday) : 'Free') + '</span></span>' + skyline(p, isT ? T.nowMin() : null) +
+    (out.length ? '<span class="dls">' + out.map(iso).map(esc).join('. ') + '.</span>' : '') + '</button>';
 }
 
 /* ---------- You ---------- */
@@ -955,20 +977,19 @@ function renderYou() {
   const d0 = TT.data(), fa = d0 && d0._at && s.cls && d0.cls === s.cls ? Math.max(0, Math.round((Date.now() - d0._at) / 60e3)) : null;
   const picked = groups.filter(g => mineHas(g.s));
   let h = '<div class="you"><button type="button" class="backb" data-act="back" aria-label="Back">' + ICON.back + '</button>' +
-    '<button type="button" class="who" data-act="rename"><span class="bigav">' + esc(name().charAt(0).toUpperCase()) + '</span><span><h1 class="yname">' + esc(name()) + '</h1><span class="ycls">' + esc(clsName ? 'Class ' + iso(clsName) + ' · Handasaim, Herzliya' : 'No class picked yet') + '</span></span></button>' +
-    '<p class="ylab">Where your day comes from</p><p class="ytext">Your <b>school timetable</b> and <b>tests</b> come from the school site by themselves. <b>Buses and trains</b> come from the national timetable, with live delays. <b>Your routine</b> is what you set below. Everything else is what you add.</p>' +
+    '<button type="button" class="who" data-act="rename"><span class="bigav">' + esc(name().charAt(0).toUpperCase()) + '</span><span><h1 class="yname">' + esc(name()) + '</h1><span class="ycls">' + esc(clsName ? 'Class ' + iso(clsName) + ', Handasaim Herzliya' : 'No class picked yet') + '</span></span></button>' +
     '<h2 class="ghead">School</h2><label class="srow2"><span class="sl"><span>Your class</span></span><select id="cls"><option value="">Pick</option>' + (classList || (s.cls ? [{ id: s.cls, name: s.cls }] : [])).map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.cls ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
   if (s.cls && groups.length) {
     h += '<button type="button" class="srow2" data-act="groupsopen"><span class="sl"><span>Your groups</span><span class="sn">' + esc(picked.length ? picked.map(g => iso(subj(g.s))).join(', ') : 'Some lessons split into groups. Tick yours, so your day starts and ends at the right time.') + '</span></span><span class="sval' + (!picked.length && !S.groupsOpen ? ' acc' : '') + '">' + (S.groupsOpen ? 'Done' : picked.length ? 'Change' : 'Pick') + '</span></button>';
-    if (S.groupsOpen) h += '<div class="gopen">' + groups.map(g => '<button type="button" class="chk' + (mineHas(g.s) ? ' on' : '') + '" data-act="grpPick" data-v="' + esc(g.s) + '"><i></i><span>' + esc(subj(g.s) === g.s ? g.s : subj(g.s) + ' · ' + g.s) + '</span></button>').join('') + '</div>';
+    if (S.groupsOpen) h += '<div class="gopen">' + groups.map(g => '<button type="button" class="chk' + (mineHas(g.s) ? ' on' : '') + '" data-act="grpPick" data-v="' + esc(g.s) + '"><i></i><span>' + esc(subj(g.s) === g.s ? g.s : subj(g.s) + ' (' + g.s + ')') + '</span></button>').join('') + '</div>';
   }
   h += stepRow('I can arrive late, up to', 'If your class comes from another city. Buses within this count as on time.', lateMin, 'min', 'late');
   if (lateMin > 0) h += switchRow('Only on days that start at 07:45', '', !s.lateAll, 'lateAll');
   h += '<div class="srow2"><span class="sl"><span>Timetable</span></span><span class="sval">' + (fa == null ? (s.cls ? 'Not checked yet' : 'Pick your class') : fa < 1 ? 'Checked just now' : fa < 60 ? 'Checked ' + fa + ' min ago' : fa < 1440 ? 'Checked ' + Math.round(fa / 60) + ' h ago' : 'Checked ' + Math.round(fa / 1440) + ' days ago') + '</span></div>' +
-    '<h2 class="ghead">Getting there</h2><button type="button" class="srow2" data-act="sheet" data-v="stops"><span class="sl"><span>Your bus stop</span><span class="sn">' + esc(c.home.stop ? iso(C.stopName(c.home.stop)) + ' · bus ' + c.home.lines.join(', ') : 'Not set yet') + '</span></span><span class="sval' + (c.home.stop ? '' : ' acc') + '">' + (c.home.stop ? 'Change' : 'Pick') + '</span></button>' +
+    '<h2 class="ghead">Getting there</h2><button type="button" class="srow2" data-act="sheet" data-v="stops"><span class="sl"><span>Your bus stop</span><span class="sn">' + esc(c.home.stop ? iso(C.stopName(c.home.stop)) + ', bus ' + c.home.lines.join(', ') : 'Not set yet') + '</span></span><span class="sval' + (c.home.stop ? '' : ' acc') + '">' + (c.home.stop ? 'Change' : 'Pick') + '</span></button>' +
     (c.home.stop ? '<div class="srow2"><span class="sl"><span>Lines</span></span><span class="lines2">' + ['71', '72', '73', '74'].map(l => '<button type="button" class="ln2' + (c.home.lines.indexOf(l) >= 0 ? ' on' : '') + '" data-act="line" data-v="' + l + '" aria-pressed="' + (c.home.lines.indexOf(l) >= 0) + '">' + l + '</button>').join('') + '</span></div>' : '') +
     stepRow('Walk to the stop', '', c.legs.walk1, 'min', 'walk') + stepRow('Time on the platform before the train', '', c.legs.buffer, 'min', 'buf') +
-    '<h2 class="ghead">Your routine</h2>' + routineAll().map(r => '<div class="srow2 rrow"><button type="button" class="sl" data-act="rtedit" data-v="' + esc(r.id) + '"><span class="' + (r.on ? '' : 'dimt') + '">' + esc(r.name) + '</span><span class="sn">' + esc((r.on ? '' : 'Paused · ') + daysText(r.days) + ' · ' + hhmm(r.start) + '–' + hhmm(r.end)) + '</span></button><button type="button" class="swb' + (r.on ? ' on' : '') + '" role="switch" aria-checked="' + r.on + '" aria-label="' + esc(r.name) + '" data-act="rttoggle" data-v="' + esc(r.id) + '"><i></i></button></div>').join('') +
+    '<h2 class="ghead">Your routine</h2>' + routineAll().map(r => '<div class="srow2 rrow"><button type="button" class="sl" data-act="rtedit" data-v="' + esc(r.id) + '"><span class="' + (r.on ? '' : 'dimt') + '">' + esc(r.name) + '</span><span class="sn">' + esc((r.on ? '' : 'Paused. ') + daysText(r.days) + ', ' + hhmm(r.start) + ' to ' + hhmm(r.end)) + '</span></button><button type="button" class="swb' + (r.on ? ' on' : '') + '" role="switch" aria-checked="' + r.on + '" aria-label="' + esc(r.name) + '" data-act="rttoggle" data-v="' + esc(r.id) + '"><i></i></button></div>').join('') +
     '<button type="button" class="addrow" data-act="rtedit" data-v="">' + ICON.plus + 'Add something that repeats</button>' +
     '<h2 class="ghead">Studying</h2>' + stepRow('Study time for each test', 'Split over the three days before it', studyHours(), 'h', 'studyh') +
     switchRow('Study before hobbies', studyFirst() ? 'Your routine comes after studying' : 'Studying comes after your routine', studyFirst(), 'studyfirst') +
@@ -980,31 +1001,34 @@ function renderYou() {
 
 /* ---------- Gym & food ---------- */
 function renderBody() {
-  const isGym = S.body === 'gym';
-  let h = '<div class="body">' + pageHead(isGym ? 'Gym' : 'Food') + '<div class="btabs" role="tablist" aria-label="Gym or food"><button type="button" role="tab" aria-selected="' + isGym + '" class="' + (isGym ? 'on' : '') + '" data-act="bodytab" data-v="gym">Gym</button><button type="button" role="tab" aria-selected="' + !isGym + '" class="' + (isGym ? '' : 'on') + '" data-act="bodytab" data-v="food">Food</button></div>';
-  h += isGym ? gymHTML() : foodHTML();
-  keepTyping(() => { $('#main').innerHTML = h + '</div>'; });
+  const g = S.body === 'gym', tab = (v, n, on) => '<button type="button" role="tab" aria-selected="' + on + '" class="chipb' + (on ? ' on' : '') + '" data-act="bodytab" data-v="' + v + '">' + n + '</button>';
+  const h = '<div class="body"><header class="phead"><h1 class="sr">Gym and food</h1><div class="btabs" role="tablist" aria-label="Gym or food">' + tab('gym', 'Gym', g) + tab('food', 'Food', !g) + '</div>' + avatarBtn() + '</header>' + (g ? gymHTML() : foodHTML()) + '</div>';
+  keepTyping(() => { $('#main').innerHTML = h; });
   renderRest();
 }
 function gymHTML() {
   const w = currentWorkout();
-  if (!w) return '<h2 class="big b34">No workout yet.</h2><p class="small">Type your workout once, one exercise a line, like “Bench press 3x8 60kg”. Then each set is one tap.</p><button type="button" class="done" data-act="sheet" data-v="workout">Make a workout →</button>';
-  const sk = sessionKey(w), total = w.ex.reduce((a, e) => a + e.sets, 0);
-  let done = 0; w.ex.forEach(ex => { for (let i = 0; i < ex.sets; i++) if (cell(ex, i, sk)) done++; });
-  let h = (gymPaused() ? '<p class="bnote">You’re on a break from the gym. Your plan and records are saved, and anything you log still counts.</p>' : '') +
-    '<div class="whead"><button type="button" class="wname" data-act="sheet" data-v="wpick">' + esc(w.name) + ICON.chev + '</button><span>' + done + ' of ' + total + ' sets</span></div><div class="wbar"><i style="width:' + Math.round(done / Math.max(1, total) * 100) + '%"></i></div>';
-  w.ex.forEach(ex => {
-    const p = gplan(ex, sk), target = { w: p.w, r: p.r };
-    h += '<div class="exr"><div class="exh"><b>' + esc(ex.name) + '</b><span>' + esc(lastText(ex, sk)) + '</span></div><div class="sets">';
-    for (let i = 0; i < ex.sets; i++) {
-      const c = cell(ex, i, sk), v = c && parseSet(c), lab = v ? setLabel(ex, v) : setLabel(ex, target);
-      h += '<button type="button" class="setb' + (c ? ' on' : '') + '" data-act="set" data-w="' + esc(w.id) + '" data-x="' + esc(ex.id) + '" data-i="' + i + '" aria-label="' + esc(ex.name + ' set ' + (i + 1) + (c ? ', logged ' + lab : ', tap to log ' + lab)) + '">' + (c ? '✓ ' : '') + esc(lab) + '</button>';
-    }
-    h += '</div><p class="tip">' + esc(p.tip) + ' · <button type="button" class="tiny" data-act="sheet" data-v="setedit" data-k="' + esc(w.id + '|' + ex.id) + '">change a set</button></p></div>';
-  });
+  if (!w) return '<h2 class="big">No workout yet</h2><p class="small">Type your workout once, one exercise a line, like “Bench press 3x8 60kg”. Then each set is one tap.</p><button type="button" class="done" data-act="sheet" data-v="workout">Make a workout</button>';
+  const sk = sessionKey(w); let nx = null;
+  w.ex.forEach(ex => { for (let i = 0; i < ex.sets && !nx; i++) if (!cell(ex, i, sk)) nx = { ex, i }; });
+  const setAttr = (ex, i) => 'data-act="set" data-w="' + esc(w.id) + '" data-x="' + esc(ex.id) + '" data-i="' + i + '"';
+  let h = '';
+  if (nx) {
+    const ex = nx.ex, pl = gplan(ex, sk), prev = nx.i ? parseSet(cell(ex, nx.i - 1, sk)) : null, t = prev || { w: pl.w, r: pl.r }, kg = !ex.bw && t.w != null;
+    h += '<p class="lead">' + esc(ex.name) + '</p><div class="num">' + num(kg ? t.w : t.r) + '<small>' + (kg ? ex.unit : 'reps') + '</small></div><p class="say"><b>' + (kg ? num(t.r) + ' reps, set ' : 'Set ') + (nx.i + 1) + ' of ' + ex.sets + '.</b> ' + esc(cap(pl.tip.split(' · ').pop())) + '.</p>' +
+      '<div class="acts"><button type="button" class="done" ' + setAttr(ex, nx.i) + '>Done</button><button type="button" class="link" data-act="sheet" data-v="setedit" data-k="' + esc(w.id + '|' + ex.id) + '">Different weight or reps</button></div>';
+  } else h += '<p class="lead">' + esc(w.name) + '</p><div class="num word">Done</div><p class="say">Every set is in. Tap one below to clear it.</p>';
+  if (gymPaused()) h += '<p class="fine">You’re on a break from the gym. Anything you log still counts.</p>';
+  h += '<h2 class="sec">' + esc(w.name) + '</h2>' + w.ex.map(ex => {
+    const pl = gplan(ex, sk);
+    return '<div class="exr"><div class="exh"><b>' + esc(ex.name) + '</b><span>' + esc(lastText(ex, sk)) + '</span></div><div class="sets">' + Array.from({ length: ex.sets }, (_, i) => {
+      const c = cell(ex, i, sk), v = c && parseSet(c), lab = setLabel(ex, v || { w: pl.w, r: pl.r });
+      return '<button type="button" class="setb' + (c ? ' on' : '') + '" ' + setAttr(ex, i) + ' aria-label="' + esc(ex.name + ' set ' + (i + 1) + (c ? ', done with ' + lab : ', tap when you did ' + lab)) + '">' + esc(lab) + '</button>';
+    }).join('') + '</div></div>';
+  }).join('') + '<button type="button" class="morel" data-act="sheet" data-v="wpick">Another workout</button>';
   if (sk !== T.todayKey()) h += '<p class="fine">Adding to your ' + DAY_L[T.weekday(sk)] + ' session.</p>';
   const rec = records();
-  if (rec.length) h += '<p class="ylab">Your records</p><div class="recs">' + rec.map(r => '<span>' + esc(r.name) + ' <b>' + esc(r.best) + '</b> <span class="dimt">· ' + esc(r.from) + '</span></span>').join('') + '</div>';
+  if (rec.length) h += '<h2 class="sec">Getting stronger</h2>' + rec.map(r => '<div class="lrow"><span><b>' + esc(r.name) + '</b><span class="sn">' + esc(cap(r.from)) + '</span></span><span class="lr">' + esc(r.best) + '</span></div>').join('');
   return h;
 }
 function renderRest() {
@@ -1017,59 +1041,51 @@ function renderRest() {
   if (!left) { S.restEnd = 0; buzz(); el.remove(); }
 }
 function foodHTML() {
-  const l = foodEntries(T.todayKey()), kcal = Math.round(l.reduce((a, e) => a + (e.kcal || 0), 0)), prot = Math.round(l.reduce((a, e) => a + (e.prot || 0), 0)), t = foodTargets(), favs = foodFavs();
-  const bar = (label, v, of, unit, color) => '<div class="fbar2"><div><span>' + label + '</span><span class="mono">' + (of ? v.toLocaleString('en-US') + ' of ' + of.toLocaleString('en-US') + unit : v.toLocaleString('en-US') + unit) + '</span></div><i class="trk"><i style="width:' + (of ? Math.min(100, Math.round(v / of * 100)) : 0) + '%;background:' + color + '"></i></i></div>';
-  return '<label class="ylab" for="foodq">What did you eat?</label><form class="fin" data-form="food" autocomplete="off"><input id="foodq" placeholder="2 eggs and toast" enterkeyhint="done"><button type="submit" class="addbtn">Add</button></form>' +
+  const l = foodEntries(T.todayKey()), sum = f => Math.round(l.reduce((a, e) => a + (e[f] || 0), 0)), kcal = sum('kcal'), prot = sum('prot'), t = foodTargets(), n = v => v.toLocaleString('en-US');
+  const full = !!t.kcal && kcal >= t.kcal, togo = t.prot ? Math.max(0, t.prot - prot) : null;
+  const line = togo == null ? (full ? 'today, with ' + prot + ' g of protein.' : t.kcal ? 'You’ve had ' + prot + ' g of protein.' : 'and ' + prot + ' g of protein.')
+    : togo > 0 ? (full ? 'today. ' + togo + ' g of protein still to go.' : t.kcal ? 'and ' + togo + ' g of protein.' : 'and ' + prot + ' g of protein.') : 'The protein is done: ' + prot + ' g.';
+  const favs = foodFavs().filter(f => !l.some(e => e.name.toLowerCase() === f.name.toLowerCase()));
+  return '<p class="lead">' + (full ? 'The tank is full' : t.kcal ? 'Still to eat' : 'Eaten today') + '</p><div class="num' + (n(full || !t.kcal ? kcal : t.kcal - kcal).length > 4 ? ' mid' : '') + '">' + n(full || !t.kcal ? kcal : t.kcal - kcal) + '<small>kcal</small></div><p class="say">' + line + '</p>' +
+    (t.kcal ? '<button type="button" class="goal" data-act="sheet" data-v="targets" aria-label="Change your goals"><i class="trk"><i style="width:' + Math.min(100, Math.round(kcal / t.kcal * 100)) + '%"></i></i><span><span>' + n(kcal) + ' eaten</span><span>' + n(t.kcal) + ' a day</span></span></button>' : '<button type="button" class="link" data-act="sheet" data-v="targets">Set your goals</button>') +
+    '<form class="fin" data-form="food" autocomplete="off"><label class="sr" for="foodq">What did you eat?</label><input id="foodq" placeholder="What did you eat?" enterkeyhint="done"><button type="submit" class="pill">Add</button></form>' +
     (S.foodNote ? '<p class="fine">' + esc(S.foodNote) + '</p>' : '') +
-    '<button type="button" class="fbars" data-act="sheet" data-v="targets" aria-label="Set your goals">' + bar('Calories', kcal, t.kcal, '', 'var(--ink)') + bar('Protein', prot, t.prot, ' g', 'var(--acc)') + '</button>' +
-    (!t.kcal && !t.prot ? '<button type="button" class="link" data-act="sheet" data-v="targets">Set your goals</button>' : '') +
-    '<p class="ylab">Today</p>' + (l.length ? l.map(e => { const m = T.nowMin() - Math.round((Date.now() - e.at) / 60e3); return '<div class="meal"><span class="mono">' + hhmm(m) + '</span><button type="button" class="mn" data-act="foodmenu" data-v="' + esc(e.id) + '">' + esc(e.name) + '</button><span class="mono dim">' + (e.kcal != null ? Math.round(e.kcal) : '–') + '</span></div>'; }).join('') : '<p class="dim">Nothing yet.</p>') +
-    (favs.length ? '<p class="ylab">Again?</p><div class="favs">' + favs.map(f => '<button type="button" data-act="again" data-v="' + esc(f.id) + '">+ ' + esc(f.name) + '</button>').join('') + '</div>' : '');
+    (favs.length ? '<h2 class="sec">The usual</h2>' + favs.map(f => '<button type="button" class="frow" data-act="again" data-v="' + esc(f.id) + '"><i class="ringb"></i><span>' + esc(f.name) + '</span><span class="fr">' + (f.kcal != null ? n(Math.round(f.kcal)) : '') + '</span></button>').join('') : '') +
+    '<h2 class="sec">Today</h2>' + (l.length ? l.map(e => '<button type="button" class="frow" data-act="foodmenu" data-v="' + esc(e.id) + '"><span>' + esc(e.name) + '</span><span class="fr">' + (e.kcal != null ? n(Math.round(e.kcal)) : '') + '</span></button>').join('') : '<p class="dim">Nothing yet.</p>');
 }
 
 /* ---------- Friends ---------- */
+const nameList = n => n.length < 2 ? n[0] || '' : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
+const face = (n, on, cls) => '<span class="face' + (on ? ' on' : '') + (cls || '') + '">' + esc(n.charAt(0).toUpperCase()) + '</span>';
 function renderFriends() {
   if (T.DEMO && !FR.loaded) demoFriends(); else if (!T.DEMO) loadFriends(false);
-  const names = FR.people.map(fname), sub = names.length === 0 ? '' : names.length === 1 ? names[0] : names.length <= 3 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.slice(0, 2).join(', ') + ' and ' + (names.length - 2) + ' more';
-  let h = '<div class="friends">' + pageHead('Friends', sub);
+  let h = '<div class="friends">' + pageHead('Friends');
   if (!FR.loaded) h += '<p class="dim pad">Loading</p>';
-  else if (!FR.me || !FR.me.username) h += '<h2 class="big b34">Pick a username.</h2><p class="small">Friends add you by it. Letters, numbers, _ or . (3 to 20).</p><form class="uin" data-form="user" autocomplete="off"><span>@</span><input id="userq" value="' + esc(S.userQ || '') + '" placeholder="tom.k" autocapitalize="none" spellcheck="false"></form><p class="msg" role="alert">' + esc(S.userMsg || '') + '</p><button type="button" class="done" data-act="saveuser">Save →</button>';
+  else if (!FR.me || !FR.me.username) h += '<h2 class="big">Pick a username</h2><p class="small">Friends add you by it. Letters, numbers, _ or . (3 to 20).</p><form class="uin" data-form="user" autocomplete="off"><span>@</span><input id="userq" value="' + esc(S.userQ || '') + '" placeholder="tom.k" autocapitalize="none" spellcheck="false" aria-label="Username"></form><p class="msg" role="alert">' + esc(S.userMsg || '') + '</p><button type="button" class="done" data-act="saveuser">That’s me</button>';
   else {
-    h += FR.incoming.map(p => '<div class="req"><span class="fav" style="background:' + fcol(p) + '">' + esc(fname(p).charAt(0).toUpperCase()) + '</span><span class="rq"><b>' + esc(fname(p)) + ' wants to be friends</b><span class="dim">@' + esc(p.username) + '</span></span><button type="button" class="ul" data-act="frYes" data-v="' + p.fid + '">Yes</button><button type="button" class="dim nob" data-act="frNo" data-v="' + p.fid + '">No</button></div>').join('') +
-      FR.outgoing.map(p => '<p class="fine">Waiting for @' + esc(p.username) + ' to say yes · <button type="button" class="tiny" data-act="frNo" data-v="' + p.fid + '">cancel</button></p>').join('');
-    const r = ride();
-    if (FR.alert) {
-      const a = FR.alert, others = FR.people.filter(x => x !== a.p && trainOf(legOf(x, r.dk, r.dir)) === a.t).map(fname), canJoin = r.mine && r.mine.ways.some(w => w.train.dep === a.t);
-      h += '<div class="falert" role="status"><span class="fav" style="background:' + fcol(a.p) + '">' + esc(fname(a.p).charAt(0).toUpperCase()) + '</span><span class="rq"><b>' + esc(fname(a.p)) + ' switched to the ' + hhmm(a.t) + '</b><span class="dim">' + esc(others.length ? others.join(' and ') + (others.length === 1 ? ' is' : ' are') + ' on it too' : 'Their plan for ' + (r.dir === 'to' ? (r.dk === T.todayKey() ? 'this morning' : whenMid(r.dk)) : 'the way home')) + '</span></span>' + (canJoin ? '<button type="button" class="ul" data-act="join" data-v="' + a.t + '">Join</button>' : '') + '<button type="button" class="xb" data-act="alertx" aria-label="Stay on my train">' + ICON.x + '</button></div>';
+    const r = ride(), home = r.dir === 'home', t0 = T.todayKey();
+    h += FR.incoming.map(p => '<div class="req"><span class="rq"><b>' + esc(fname(p)) + ' wants to be friends</b><span class="dim">@' + esc(p.username) + '</span></span><button type="button" class="pill" data-act="frYes" data-v="' + p.fid + '">Yes</button><button type="button" class="nob" data-act="frNo" data-v="' + p.fid + '">No</button></div>').join('');
+    if (FR.alert && r.mine && r.mine.ways.some(w => w.train.dep === FR.alert.t)) h += '<div class="req" role="status"><span class="rq"><b>' + esc(fname(FR.alert.p)) + ' switched to the ' + hhmm(FR.alert.t) + '</b></span><button type="button" class="pill" data-act="join" data-v="' + FR.alert.t + '">Join</button><button type="button" class="xb" data-act="alertx" aria-label="Stay on my train">' + ICON.x + '</button></div>';
+    if (r.mine) {
+      const my = r.mine.pick.train.dep, on = t => FR.people.filter(p => trainOf(legOf(p, r.dk, r.dir)) === t), all = Array.from(new Set(r.mine.ways.map(w => w.train.dep).concat(FR.people.map(p => trainOf(legOf(p, r.dk, r.dir))).filter(t => t != null)))).sort((a, b) => a - b);
+      const t = S.frLook && S.frLook.k === r.dk + r.dir && all.indexOf(S.frLook.t) >= 0 ? S.frLook.t : my, mine = t === my, sure = mine && rideOk(r.dk, home) === t, way = r.mine.ways.find(w => w.train.dep === t);
+      const l = on(t), n = l.map(fname), ok = l.filter(p => okOf(p, r.dk, r.dir)).map(fname);
+      let who = !n.length ? (FR.people.length ? 'None of your friends are on it.' : 'Add a friend to see who’s on your train.') : ok.length === n.length ? nameList(n) + (n.length === 1 ? ' is' : ' are') + ' on it.' : !ok.length ? nameList(n) + ', if they stick to the plan.' : nameList(ok) + ' for sure, ' + nameList(n.filter(x => ok.indexOf(x) < 0)) + ' maybe.';
+      if (way && !mine) { const d = way.arrive - r.mine.times.start; who += home ? ' You’d be home ' + hhmm(way.arrive) + '.' : ' You’d leave at ' + hhmm(way.leave) + (d > r.mine.times.lateOK ? ' and be ' + d + ' min late' : '') + '.'; }
+      h += '<div class="flead"><p class="lead">' + esc(!mine ? 'Train' : home ? 'Train home' : r.dk === t0 ? 'Your train' : T.daysFrom(r.dk) === 1 ? 'Tomorrow’s train' : DAY_L[T.weekday(r.dk)] + '’s train') + '</p>' +
+        (FR.people.length && (mine || way) ? '<button type="button" class="pill' + (sure ? ' on' : '') + '" data-act="' + (mine ? 'confirm' : 'join') + '" data-v="' + t + '" aria-pressed="' + sure + '">' + (sure ? 'I’m on it' : mine ? 'I’ll be on it' : 'Join') + '</button>' : '') + '</div>' +
+        '<div class="num">' + hhmm(t) + '</div><p class="say who">' + esc(who) + '</p><div class="chips" role="radiogroup" aria-label="Trains">' + all.filter(u => u === t || r.dk !== t0 || u >= T.nowMin()).map(u => { const x = on(u).map(fname); return '<button type="button" role="radio" aria-checked="' + (u === t) + '" class="chipb tall' + (u === t ? ' on' : '') + '" data-act="frlook" data-v="' + u + '"><b>' + hhmm(u) + '</b>' + (x.length ? '<span>' + esc(x.length > 2 ? x[0] + ' and ' + (x.length - 1) + ' more' : x.join(', ')) + '</span>' : '') + '</button>'; }).join('') + '</div>';
     }
-    const my = r.mine ? r.mine.pick.train.dep : null, conf = my != null && rideOk(r.dk, r.dir === 'home') === my, groups = {};
-    FR.people.forEach(p => { const t = trainOf(legOf(p, r.dk, r.dir)); if (t != null) (groups[t] = groups[t] || []).push(p); });
-    if (my != null && !groups[my]) groups[my] = [];
-    const times = Object.keys(groups).map(Number).sort((a, b) => a - b), tp = r.title.split(' · ');
-    h += '<div class="rsec"><p class="rhead"><b>' + esc(tp[0]) + '</b>' + (tp[1] ? '<span> · ' + esc(tp[1]) + '</span>' : '') + '</p>';
-    if (!FR.people.length) h += '<p class="small">Add a friend from your school to see who’s on your train.</p>';
-    else if (!times.length) h += '<p class="small">No one has shared a plan for this ride yet.</p>';
-    const chip = (nm, ini, col, ok) => '<span class="chip"><span class="fav s" style="background:' + col + '">' + esc(ini) + (ok ? '<i class="okb">' + ICON.tick + '</i>' : '') + '</span>' + esc(nm) + '</span>';
-    times.forEach(t => {
-      const mine = t === my, gone = r.dk === T.todayKey() && t < T.nowMin(), can = r.mine && !gone && (mine || r.mine.ways.some(w => w.train.dep === t));
-      h += '<div class="rgrp"><span class="rt"><b class="mono' + (mine ? ' acc' : '') + '">' + hhmm(t) + '</b><span>train</span></span><span class="rp"><span class="chips">' + (mine ? chip('You', name().charAt(0).toUpperCase(), 'var(--ink)', conf) : '') + (groups[t] || []).map(p => chip(fname(p), fname(p).charAt(0).toUpperCase(), fcol(p), okOf(p, r.dk, r.dir))).join('') + '</span>' +
-        (can ? '<button type="button" class="ul' + (mine && conf ? ' off' : '') + '" data-act="' + (mine ? 'confirm' : 'join') + '" data-v="' + t + '">' + (mine ? (conf ? 'Confirmed · tap to undo' : 'Confirm this train') : 'Switch to this train') + '</button>' : '') + '</span></div>';
-    });
-    if (FR.people.length) h += '<p class="fine">Orange tick: they confirmed. No tick: it’s only what the app planned for them. Changes show up within a few seconds when you’re both online.</p>';
-    if (!shareTrip()) h += '<div class="shareq"><span class="dim">Your friends can’t see your trains yet.</span><button type="button" class="ul" data-act="share" data-v="1">Share them</button></div>';
-    h += '</div><div class="rsec nowsec"><p class="rhead"><b>Right now</b></p>';
-    FR.people.forEach(p => {
-      const live = liveOf(p), leg = legOf(p, r.dk, r.dir), plan = leg ? 'Plan: ' + planText(leg, r.dir) + '.' : 'No trip shared.';
-      const status = live ? (live.place ? live.place + '.' : 'Sharing where they are, away from the stations and school.') + (leg ? ' Plan: ' + planText(leg, r.dir) + '.' : '') : plan + (leg ? ' Not sharing where they are.' : '');
-      const slot = live && live.stage != null ? (r.dir === 'to' ? [0, 1, 2, 3, 4, 5, 6, 8][live.stage] : ({ 7: 0, 5: 3, 3: 5, 0: 8 })[live.stage] || 0) : null;
-      const labels = r.dir === 'to' ? ['Home', 'Bus', 'Train', 'Bus', 'School'] : ['School', 'Bus', 'Train', 'Bus', 'Home'];
-      h += '<div class="fnow"><span class="fav l" style="background:' + fcol(p) + '">' + esc(fname(p).charAt(0).toUpperCase()) + '</span><div class="fb"><div class="fh"><b>' + esc(fname(p)) + '</b>' + (live ? '<span class="live"><i></i>Live · ' + (live.age ? live.age + ' min ago' : 'just now') + '</span>' : '<span class="plan">Plan</span>') + '</div><p>' + esc(status) + '</p>' +
-        (leg || live ? '<div class="track9" aria-hidden="true">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const lit = slot != null && k <= slot, at = slot === k, node = k % 2 === 0; return '<span class="' + (lit ? 'lit' : '') + '">' + (at || node ? '<i class="' + (at ? 'at' : '') + '"></i>' : '') + '</span>'; }).join('') + '</div><div class="tlabs" aria-hidden="true">' + labels.map(x => '<span>' + x + '</span>').join('') + '</div>' : '') + '</div></div>';
-    });
-    h += '<button type="button" class="addrow" data-act="sheet" data-v="addfriend">' + ICON.plus + 'Add a friend</button>' + (shareTrip() ? switchRow('Share my trains with friends', 'Your planned buses and trains, times only. Never where you are.', true, 'share', '0') : '') + '</div>';
+    h += FR.people.map(p => { const s = friendStatus(p, r); return '<div class="frd">' + face(fname(p), s.live) + '<span class="irt"><b>' + esc(fname(p)) + '</b><span class="' + (s.live ? 'ink' : '') + '">' + esc(s.text) + '</span>' + (s.note ? '<span class="sn">' + esc(s.note) + '</span>' : '') + '</span></div>'; }).join('') +
+      FR.outgoing.map(p => '<div class="req"><span class="rq dim">Waiting for @' + esc(p.username) + '</span><button type="button" class="nob" data-act="frNo" data-v="' + p.fid + '">Take it back</button></div>').join('') +
+      '<button type="button" class="sec addf" data-act="sheet" data-v="addfriend">Add a friend</button>' + switchRow('Friends see my trains', 'Your plan for the week, times only.', shareTrip(), 'share', shareTrip() ? '0' : '1');
   }
-  if (FR.failed) h += '<p class="fine">Couldn’t reach friends just now. It tries again by itself.</p>';
+  if (FR.failed) h += '<p class="fine">Couldn’t reach your friends just now. It tries again by itself.</p>';
+  const sx = $('.chips') ? $('.chips').scrollLeft : null;
   keepTyping(() => { $('#main').innerHTML = h + '</div>'; });
+  const c = $('.chips'), o = c && c.querySelector('.on');
+  if (o) c.scrollLeft = S.frMoved || sx == null ? o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2 : sx;
+  S.frMoved = false;
 }
 
 /* ---------- the round + : add anything ---------- */
@@ -1077,8 +1093,8 @@ const niceDay = k => { const n = T.daysFrom(k); return n === 0 ? 'today' : n ===
 const awayText = k => { const n = T.daysFrom(k); if (n <= 1) return ''; if (n < 7) return ' (in ' + n + ' days)'; if (n < 28) { const w = Math.round(n / 7); return ' (in ' + w + ' week' + (w > 1 ? 's' : '') + ')'; } if (n < 330) { const m = Math.max(1, Math.round(n / 30.4)); return ' (in about ' + m + ' month' + (m > 1 ? 's' : '') + ')'; } const y = Math.max(1, Math.round(n / 365)); return ' (in about ' + y + ' year' + (y > 1 ? 's' : '') + ')'; };
 const ADD_TRIES = ['bio homework friday', 'english essay in 2 weeks', 'matriculation exam 19 oct 2027', 'ate chicken and rice'];
 function addParse() { const p = parse(S.addText, T.todayKey()); if (p && p.kind !== 'food' && S.addPick) p.dk = S.addPick; return p; }
-function addWhat(p) { const at = p.at != null ? ' at ' + hhmm(p.at) : ''; return p.kind === 'food' ? 'Food: ' + p.title : p.title + ' · ' + (p.kind === 'homework' ? 'due ' : '') + niceDay(p.dk) + at + awayText(p.dk); }
-function addWhere(p) { const n = T.daysFrom(p.dk), place = n <= 6 ? 'on your Week' : 'in Coming up on your Week'; return p.kind === 'test' ? 'Goes ' + place + '. The app plans study time before it.' : p.kind === 'homework' ? 'Shows under “Tests and homework” on Today and ' + place + '.' : p.kind === 'food' ? 'Logged under Gym & food, with calories and protein.' : n === 0 ? 'Shows in your list on Today.' : 'Goes ' + place + (p.at != null ? ', at ' + hhmm(p.at) : '') + '.'; }
+function addWhat(p) { const at = p.at != null ? ' at ' + hhmm(p.at) : ''; return p.kind === 'food' ? 'Food: ' + p.title : p.title + ', ' + (p.kind === 'homework' ? 'due ' : '') + niceDay(p.dk) + at + awayText(p.dk); }
+function addWhere(p) { const n = T.daysFrom(p.dk), place = n <= 6 ? 'on your Week' : 'under Later on your Week'; return p.kind === 'test' ? 'Goes ' + place + '. The app plans study time before it.' : p.kind === 'homework' ? 'Shows ' + place + ', and on Today when it’s close.' : p.kind === 'food' ? 'Logged under Gym & food, with calories and protein.' : n === 0 ? 'Shows in your list on Today.' : 'Goes ' + place + (p.at != null ? ', at ' + hhmm(p.at) : '') + '.'; }
 function addSheet() {
   return '<div class="addh"><h2 class="stitle">Add anything</h2><button type="button" class="xb" data-act="close" aria-label="Close">' + ICON.x + '</button></div><p class="fine0">' + (tts().cls ? 'Tests from your class calendar show up by themselves.' : 'Homework, a test, a to-do or what you ate.') + '</p>' +
     '<form data-form="addany" autocomplete="off"><label class="sr" for="addq">Type what you want to add</label><input id="addq" class="bigin" placeholder="math test thursday" value="' + esc(S.addText) + '" enterkeyhint="done"></form><div id="addlive">' + addLive() + '</div>';
@@ -1094,15 +1110,15 @@ function addLive() {
         Array.from({ length: 42 }, (_, i) => { const d = T.addDays(fk, i - lead), mine = mnum(d) === mo, past = d < t; return '<button type="button" class="' + (d === k ? 'on' : past ? 'past' : '') + '" data-act="calpick" data-v="' + d + '"' + (!mine || past ? ' disabled' : '') + ' style="visibility:' + (mine ? 'visible' : 'hidden') + '" aria-label="' + esc(niceDay(d)) + '">' + dnum(d) + '</button>'; }).join('') + '</div></div>';
     }
   }
-  h += '<div class="apv">' + (p ? '<i class="dot acc"></i><div><b>' + esc(addWhat(p)) + '</b><span>' + esc(addWhere(p)) + '</span></div>' : '<span class="dim">Homework, a test, gym, a to-do or what you ate. Say it the way you’d text a friend.</span>') + '</div>' +
-    '<button type="button" class="done addgo' + (p ? '' : ' off') + '" data-act="addgo"' + (p ? '' : ' disabled') + '>Add →</button>' + (S.addNote ? '<p class="fine">' + esc(S.addNote) + '</p>' : '');
-  if (S.added.length) h += '<div class="added" role="status"><p class="fine0">Added</p>' + S.added.map(a => '<p><span class="acc">✓</span> <b>' + esc(a.what) + '</b><span class="dim"> · ' + esc(a.place) + '</span></p>').join('') + '<button type="button" class="link" data-act="seeweek">See it on your Week</button></div>';
+  h += '<div class="apv">' + (p ? '<div><b>' + esc(addWhat(p)) + '</b><span>' + esc(addWhere(p)) + '</span></div>' : '<span class="dim">Homework, a test, gym, a to-do or what you ate. Say it the way you’d text a friend.</span>') + '</div>' +
+    '<button type="button" class="done addgo' + (p ? '' : ' off') + '" data-act="addgo"' + (p ? '' : ' disabled') + '>Add</button>' + (S.addNote ? '<p class="fine">' + esc(S.addNote) + '</p>' : '');
+  if (S.added.length) h += '<div class="added" role="status"><p class="fine0">Added</p>' + S.added.map(a => '<p><b>' + esc(a.what) + '</b><span class="dim">, ' + esc(a.place) + '</span></p>').join('') + '<button type="button" class="link" data-act="seeweek">See it on your Week</button></div>';
   if (!S.calOpen) h += '<p class="fine0 try">Try</p>' + ADD_TRIES.map(x => '<button type="button" class="tryrow" data-act="try" data-v="' + esc(x) + '"><span>' + esc(x) + '</span>' + ICON.out + '</button>').join('');
   return h;
 }
 function addGo() {
   const p = addParse(); if (!p) return;
-  const n = T.daysFrom(p.dk), what = addWhat(p).replace(/ · /g, ', ').replace(awayText(p.dk), ''), place = p.kind === 'food' ? 'today’s food' : n === 0 ? 'Today' : n <= 6 ? 'Week' : 'Coming up';
+  const n = T.daysFrom(p.dk), what = addWhat(p).replace(/ · /g, ', ').replace(awayText(p.dk), ''), place = p.kind === 'food' ? 'today’s food' : n === 0 ? 'Today' : n <= 6 ? 'Week' : 'Later';
   S.added = [{ what, place }].concat(S.added).slice(0, 3);
   S.addText = ''; S.addPick = null; S.calOpen = false; S.addNote = '';
   drawTick(); buzz();
@@ -1119,18 +1135,18 @@ function routineSheet() {
     '<input class="field" id="rtname" value="' + esc(r.name) + '" placeholder="Volleyball practice">' +
     '<p class="fine0 pad">Days</p><div class="dpick">' + [0, 1, 2, 3, 4, 5, 6].map(d => '<button type="button" class="' + (r.days.indexOf(d) >= 0 ? 'on' : '') + '" data-act="rtday" data-v="' + d + '" aria-pressed="' + (r.days.indexOf(d) >= 0) + '" aria-label="' + DAY_L[d] + '">' + DAY_S[d].slice(0, 2) + '</button>').join('') + '</div>' +
     stepRow('From', '', hhmm(r.start), '', 'rtfrom') + stepRow('Until', '', hhmm(r.end), '', 'rtto') +
-    '<div class="acts"><button type="button" class="done' + (r.name.trim() && r.days.length ? '' : ' off') + '" data-act="rtsave">Save →</button>' + (r.isNew ? '' : '<button type="button" class="link" data-act="rtdel">Remove</button>') + '</div>';
+    '<div class="acts"><button type="button" class="done' + (r.name.trim() && r.days.length ? '' : ' off') + '" data-act="rtsave">Save</button>' + (r.isNew ? '' : '<button type="button" class="link" data-act="rtdel">Remove</button>') + '</div>';
 }
 function wpickSheet() {
   const w = currentWorkout();
-  return '<h2 class="stitle small">Workouts</h2>' + workouts().map(o => '<button type="button" class="mrow" data-act="wpick" data-v="' + esc(o.id) + '">' + esc(o.name) + (w && o.id === w.id ? ' <span class="acc">✓</span>' : '') + '</button>').join('') +
+  return '<h2 class="stitle small">Workouts</h2>' + workouts().map(o => '<button type="button" class="mrow" data-act="wpick" data-v="' + esc(o.id) + '">' + esc(o.name) + (w && o.id === w.id ? ' <span class="tk">' + ICON.tick + '</span>' : '') + '</button>').join('') +
     (w ? '<button type="button" class="mrow" data-act="sheet" data-v="workout" data-k="' + esc(w.id) + '">Change this workout</button>' : '') + '<button type="button" class="mrow" data-act="sheet" data-v="workout">New workout</button>';
 }
 function workoutSheet(id) {
   const w = id ? workouts().find(x => x.id === id) : null;
   return '<h2 class="stitle">' + (w ? 'Change workout' : 'New workout') + '</h2><input class="field" id="wname" value="' + esc(w ? w.name : '') + '" placeholder="Upper body A"><p class="fine">One exercise a line: name, sets × reps, weight. Leave the weight out for body weight.</p>' +
     '<textarea class="field area" id="wlines" rows="6" placeholder="Bench press 3x6-8 80kg&#10;Barbell row 3x8-10 60kg&#10;Pull-ups 3x6-10" spellcheck="false">' + esc(w ? workoutLines(w.id).join('\n') : '') + '</textarea>' +
-    '<div class="acts"><button type="button" class="done" data-act="wsave" data-v="' + esc(id || '') + '">Save →</button>' + (w ? '<button type="button" class="link" data-act="wdel" data-v="' + esc(w.id) + '">Remove this workout</button>' : '') + '</div>';
+    '<div class="acts"><button type="button" class="done" data-act="wsave" data-v="' + esc(id || '') + '">Save</button>' + (w ? '<button type="button" class="link" data-act="wdel" data-v="' + esc(w.id) + '">Remove this workout</button>' : '') + '</div>';
 }
 function seLoad(i) {
   const a = S.se, sk = sessionKey(a.wo), c = cell(a.ex, i, sk), v = c && parseSet(c), pl = gplan(a.ex, sk);
@@ -1140,15 +1156,15 @@ function setEditSheet() {
   const a = S.se; if (!a) return '';
   return '<h2 class="stitle small">' + esc(a.ex.name) + '</h2><p class="fine0">Set</p><div class="dpick">' + Array.from({ length: a.ex.sets }, (_, i) => '<button type="button" class="' + (i === a.i ? 'on' : '') + '" data-act="sei" data-v="' + i + '">' + (i + 1) + '</button>').join('') + '</div>' +
     (a.ex.bw ? '' : stepRow('Weight', '', num(a.w) + ' ' + a.ex.unit, '', 'sew')) + stepRow('Reps', '', a.r, '', 'ser') +
-    '<div class="acts"><button type="button" class="done" data-act="sesave">Save →</button>' + (cell(a.ex, a.i, sessionKey(a.wo)) ? '<button type="button" class="link" data-act="seclear">Clear this set</button>' : '') + '</div>';
+    '<div class="acts"><button type="button" class="done" data-act="sesave">Save</button>' + (cell(a.ex, a.i, sessionKey(a.wo)) ? '<button type="button" class="link" data-act="seclear">Clear this set</button>' : '') + '</div>';
 }
 function targetsSheet() {
   const t = S.tg || (S.tg = Object.assign({ kcal: 2400, prot: 120 }, Object.fromEntries(Object.entries(foodTargets()).filter(e => e[1]))));
-  return '<h2 class="stitle">Your goals</h2><p class="sub">A day’s calories and protein. The bars fill up as you log food.</p>' + stepRow('Calories', '', t.kcal, '', 'tgk') + stepRow('Protein', '', t.prot, 'g', 'tgp') + '<div class="acts"><button type="button" class="done" data-act="tgsave">Save →</button></div>';
+  return '<h2 class="stitle">Your goals</h2><p class="sub">A day’s calories and protein. The bar fills up as you add food.</p>' + stepRow('Calories', '', t.kcal, '', 'tgk') + stepRow('Protein', '', t.prot, 'g', 'tgp') + '<div class="acts"><button type="button" class="done" data-act="tgsave">Save</button></div>';
 }
 function addFriendSheet() {
   return '<h2 class="stitle">Add a friend</h2><p class="sub">Ask for their username. Yours is @' + esc((FR.me && FR.me.username) || '') + '.</p><form class="uin" data-form="friend" autocomplete="off"><span>@</span><input id="friendq" value="' + esc(S.frQ || '') + '" placeholder="their.username" autocapitalize="none" spellcheck="false" enterkeyhint="send"></form><p class="msg" role="alert">' + esc(S.frMsg || '') + '</p>' +
-    '<div class="acts"><button type="button" class="done" data-act="frAsk">Ask →</button></div><p class="fine">They see your request in Friends. Once they say yes, you see each other’s planned trains (if you both share them).</p>';
+    '<div class="acts"><button type="button" class="done" data-act="frAsk">Ask</button></div><p class="fine">They see your request in Friends. Once they say yes, you see each other’s planned trains (if you both share them).</p>';
 }
 function foodMenuSheet() {
   const e = foodEntries(T.todayKey()).find(x => x.id === S.arg); if (!e) return '';
@@ -1202,8 +1218,8 @@ function render() {
   if (S.view === 'login') { app.innerHTML = loginHTML(); return; }
   if (S.view === 'setup') { renderSetup(); return; }
   if (!app.querySelector('.shell')) app.innerHTML = '<div class="shell"><main id="main"></main></div><div id="undo" class="undo" role="status"></div><nav class="tabs" aria-label="Main">' +
-    [['today', 'Today'], ['week', 'Week'], ['body', 'Gym & food'], ['friends', 'Friends']].map(t => '<button type="button" data-act="tab" data-v="' + t[0] + '">' + t[1] + '<i></i></button>').join('') +
-    '<button type="button" class="plusb" data-act="add" aria-label="Add anything"><span>' + ICON.plus + '</span></button></nav><div id="sheet-root"></div>';
+    '<div class="tbar">' + [['today', 'Today', 'home'], ['week', 'Week', 'week'], ['body', 'Gym & food', 'bell'], ['friends', 'Friends', 'people']].map(t => '<button type="button" data-act="tab" data-v="' + t[0] + '">' + ICON[t[2]] + '<span>' + esc(t[1]) + '</span></button>').join('') +
+    '</div><button type="button" class="plusb" data-act="add" aria-label="Add anything">' + ICON.plus + '</button></nav><div id="sheet-root"></div>';
   document.querySelectorAll('.tabs button[data-v]').forEach(b => b.setAttribute('aria-current', b.dataset.v === S.view ? 'page' : 'false'));
   document.body.dataset.view = S.view;
   if (S.view !== 'body' && $('#rest')) $('#rest').remove();
@@ -1214,63 +1230,49 @@ function render() {
 
 function renderToday() {
   const main = $('#main');
-  if (!main.querySelector('#hero')) {
-    main.innerHTML = '<div class="today"><header class="top"><span id="date"></span><button type="button" class="avatar" data-act="you" aria-label="You and settings"></button></header>' +
-      '<div id="strip" class="strip" role="img" aria-label="Your day from 06:00 to 23:00"></div><section id="hero" class="hero" aria-live="polite"></section>' +
-      '<section class="todo"><div id="todo-list"></div>' + addHTML() + '</section><section id="foot" class="foot"></section></div>';
-    updateAdd($('#main .add'));
-  }
-  $('#date').textContent = longDate(T.todayKey());
+  if (!main.querySelector('#hero')) main.innerHTML = '<div class="today"><header class="phead"><h1 class="title" id="date"></h1>' + avatarBtn() + '</header><section id="hero" class="hero" aria-live="off"></section><section id="ahead"></section><section class="todo"><h2 class="sec">To do</h2><div id="todo-list"></div></section></div>';
+  $('#date').textContent = DAY_L[T.weekday(T.todayKey())];
   $('.avatar').textContent = name().charAt(0).toUpperCase();
   tickToday(true);
   renderTodos();
 }
 let heroSig = '';
+const numOf = h => h.count != null ? clock(h.count) : hhmm(h.clock);
+const numSize = s => s.length > 5 ? ' long' : '';
+const KIND_ICON = { school: 'book', study: 'pencil', task: 'tick', routine: 'star', tripTo: 'bus', tripHome: 'bus' };
+const iconRow = (ic, nm, note, val, attr) => '<' + (attr ? 'button type="button" ' + attr : 'div') + ' class="ir"><span class="ic">' + ICON[ic] + '</span><span class="irt"><b>' + esc(nm) + '</b>' + (note ? '<span>' + esc(note) + '</span>' : '') + '</span><b class="irv">' + esc(val) + '</b></' + (attr ? 'button' : 'div') + '>';
 function tickToday(force) {
   if (S.view !== 'today' || !$('#hero')) return;
-  const k = T.todayKey(), p = buildPlan(k), nowS = T.nowSec(), b = current(p, Math.floor(nowS / 60));
-  // strip
-  const pct = m => Math.max(0, Math.min(100, (m - 360) / 1020 * 100)), ci = b ? p.blocks.indexOf(b) : p.blocks.length;
-  $('#strip').innerHTML = '<i class="track"></i>' + p.blocks.map((x, i) => x.kind === 'wake' ? '' : '<i class="seg ' + (i < ci ? 'past' : i === ci ? 'now' : 'later') + '" style="left:' + pct(x.start).toFixed(2) + '%;width:' + Math.max(0.8, pct(x.end) - pct(x.start)).toFixed(2) + '%"></i>').join('') + '<i class="mark" style="left:' + pct(nowS / 60).toFixed(2) + '%"></i>';
-  const h = hero(p, b, nowS);
+  const k = T.todayKey(), p = buildPlan(k), nowS = T.nowSec(), now = nowS / 60, b = current(p, Math.floor(now)), h = hero(p, b, nowS), big = numOf(h);
   H = h;
-  const sig = JSON.stringify([b && b.id, h.small, h.arrive, h.button, !!h.change, isSetUp()]);
-  if (force || sig !== heroSig) {
-    heroSig = sig;
-    $('#hero').innerHTML = '<h1 id="big" class="big">' + esc(h.big) + '</h1>' +
-      (h.small ? '<p class="small">' + esc(h.small) + '</p>' : '') +
-      (h.arrive ? '<p class="arrive"><b>' + esc(h.arrive[0]) + '</b> <span class="' + (h.arrive[2] ? 'warn' : '') + '">· ' + esc(h.arrive[1]) + '</span></p>' : '') +
-      '<div class="acts">' + (h.button ? '<button type="button" class="done" data-act="hero">' + esc(h.button) + ' →</button>' : '') +
-      (h.change ? '<button type="button" class="link" data-act="sheet" data-v="bus">' + (h.change.dir === 'to' ? 'Change bus' : 'Change train') + '</button>' : '') + '</div>' +
-      (!isSetUp() && !T.DEMO ? '<button type="button" class="setup" data-act="setup">Set up your class and bus stop →</button>' : '');
-    renderFoot(p, b);
-  } else $('#big').textContent = h.big;
+  const legs = h.trip ? legsOf(h.trip.pick, h.trip.dir).filter(l => l.end > now) : null, next = h.trip ? null : p.blocks.filter(x => x.kind !== 'wake' && x.kind !== 'sleep' && x.start > now && !isDone(k, x)).slice(0, 3);
+  const sig = JSON.stringify([b && b.id, h.lead, h.line, h.button, numSize(big), legs, next && next.map(x => x.id), isSetUp()]);
+  if (!force && sig === heroSig) { $('#big').textContent = big; return; }
+  heroSig = sig;
+  $('#hero').innerHTML = '<p class="lead">' + esc(h.lead) + '</p><div id="big" class="num' + numSize(big) + '" role="timer">' + big + '</div>' + (h.line && (!h.trip || h.tell) ? '<p class="say">' + esc(h.line) + '</p>' : '') +
+    (h.button ? '<button type="button" class="done" data-act="hero">' + esc(h.button) + '</button>' : '') +
+    (!isSetUp() && !T.DEMO ? '<button type="button" class="done" data-act="setup">Set up your class and bus stop</button>' : '');
+  const to = h.trip && h.trip.dir === 'to', open = 'data-act="sheet" data-v="' + (h.trip ? 'bus' : 'day') + '"';
+  $('#ahead').innerHTML = legs ? legs.map(l => iconRow(l.kind, l.name, l.end > l.at ? 'Off at ' + hhmm(l.end) : 'A minute', hhmm(l.at), open)).join('') + iconRow(to ? 'book' : 'home', to ? 'At school' : 'Home', '', hhmm(h.trip.pick.arrive), open)
+    : next.map(x => iconRow(KIND_ICON[x.kind], x.name, span(x.end - x.start), hhmm(x.start), open)).join('');
 }
-function renderFoot(p, b) {
-  const next = schoolItems(null, 10).filter(x => !x.done), isSoon = x => T.daysFrom(x.dk) <= 1, items = next.filter(isSoon).concat(lateHw(), next.filter(x => !isSoon(x))), r = rest(p, b), first = items[0], late = first && first.dk < T.todayKey();
-  let study = '';
-  if (first && first.kind === 'test') { const sb = p.blocks.find(x => x.kind === 'study' && x.id === 'study-' + first.id); if (sb && T.daysFrom(first.dk) >= 1 && sb.end > T.nowMin() && !isDone(p.dk, sb)) study = ' · ' + span(sb.end - sb.start) + ' of study ' + (sb.start >= 1080 ? 'tonight' : 'today'); }
-  $('#foot').innerHTML = (first ? '<button type="button" class="fi" data-act="goitem" data-v="' + first.dk + '"><span class="lab">Tests and homework</span><span class="line"><i class="dot' + (first.kind === 'test' ? ' acc' : '') + '"></i><span>' + esc(first.title + (first.kind === 'test' ? ' ' : late ? ' · was due ' : ' · ') + whenMid(first.dk) + study + (items.length > 1 ? ' · ' + (items.length - 1) + ' more' : '')) + '</span></span></button>' : '') +
-    '<button type="button" class="fi row" data-act="sheet" data-v="day"><span><span class="lab">Rest of today</span><span class="line">' + esc(r.length ? r.slice(0, 2).map(x => x.name + ' ' + hhmm(x.start)).join(' · ') + (r.length > 2 ? ' · ' + (r.length - 2) + ' more' : '') : 'Nothing else today') + '</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
-}
+const cbox = (act, label) => '<button type="button" class="cb" data-act="' + act + '" aria-label="' + esc(label) + '"><i>' + ICON.tick + '</i></button>';
 function todoRow(t) {
-  const w = t.at != null ? hhmm(t.at) : t.carried ? (T.daysFrom(t.carried) === -1 ? 'from yesterday' : T.daysFrom(t.carried) > -7 ? 'from ' + DAY_S[T.weekday(t.carried)] : 'from ' + dnum(t.carried) + ' ' + MON_S[mnum(t.carried) - 1]) : '';
+  const ago = t.carried ? -T.daysFrom(t.carried) : 0, w = t.at != null ? hhmm(t.at) : t.carried ? 'since ' + (ago === 1 ? 'yesterday' : ago < 7 ? DAY_L[T.weekday(t.carried)] : dnum(t.carried) + ' ' + MON_S[mnum(t.carried) - 1]) : '';
   const just = t.done && S.lastDone === t.dk + '|' + t.i && Date.now() - S.lastDoneAt < 1500;
-  return '<div class="trow' + (t.done ? ' is-done' : '') + (just ? ' just' : '') + '" data-dk="' + t.dk + '" data-i="' + t.i + '">' +
-    '<button type="button" class="cb" data-act="toggle" aria-label="' + esc((t.done ? 'Not done: ' : 'Done: ') + t.text) + '"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>' +
-    '<button type="button" class="tt" data-act="tmenu" aria-label="' + esc(t.text) + ': move or delete"><span class="txt">' + esc(t.text) + '</span></button>' + (w ? '<span class="when">' + esc(w) + '</span>' : '') + '</div>';
+  return '<div class="trow' + (t.done ? ' is-done' : '') + (just ? ' just' : '') + '" data-dk="' + t.dk + '" data-i="' + t.i + '">' + cbox('toggle', (t.done ? 'Not done: ' : 'Done: ') + t.text) +
+    '<button type="button" class="tt" data-act="tmenu" aria-label="' + esc(t.text) + ': move or delete"><span class="txt">' + esc(t.text) + '</span>' + (w ? '<span class="sn">' + esc(w) + '</span>' : '') + '</button></div>';
 }
+const hwRow = (x, day) => '<div class="trow irow" data-id="' + esc(x.id) + '">' + cbox('hwtick', 'Done: ' + x.title) + '<button type="button" class="tt" data-act="imenu" aria-label="' + esc(x.title) + ': options"><span class="txt">' + esc(x.title) + '</span>' + (day ? '<span class="sn">' + (x.dk < T.todayKey() ? 'was due ' : 'due ') + whenMid(x.dk) + '</span>' : '') + '</button></div>';
 function renderTodos() {
   const el = $('#todo-list'); if (!el) return;
-  const k = T.todayKey(), l = todos(k), open = l.filter(t => !t.done).length, tm = todos(T.addDays(k, 1)).filter(t => !t.done).length;
-  const shown = l.filter(t => !t.done || S.lastDone === t.dk + '|' + t.i).slice(0, 3);
-  const hiddenOpen = open - shown.filter(t => !t.done).length, doneN = l.filter(t => t.done).length - shown.filter(t => t.done).length;
-  const more = [];
-  if (hiddenOpen) more.push(hiddenOpen + ' more to do');
-  if (tm) more.push(tm + ' for tomorrow');
-  if (doneN && !hiddenOpen) more.push(doneN + ' done');
-  el.innerHTML = '<div class="shead"><b>To do</b><span>' + (l.length ? (open ? open + ' left' : 'All done') : '') + '</span></div>' +
-    shown.map(todoRow).join('') + (more.length ? '<button type="button" class="morel" data-act="sheet" data-v="todos">' + more.join(' · ') + '</button>' : '');
+  const k = T.todayKey(), l = todos(k), soon = schoolItems(null, 10).filter(x => !x.done), hw = lateHw().concat(soon.filter(x => x.kind === 'hw' && T.daysFrom(x.dk) <= 1)), test = soon.find(x => x.kind === 'test' && T.daysFrom(x.dk) >= 1 && T.daysFrom(x.dk) <= 8);
+  const open = l.filter(t => !t.done || S.lastDone === t.dk + '|' + t.i), room = Math.max(2, 4 - Math.min(hw.length, 2)), shown = open.slice(0, room), left = open.filter(t => !t.done).length - shown.filter(t => !t.done).length + Math.max(0, hw.length - 2);
+  const st = test && buildPlan(k).blocks.find(x => x.id === 'study-' + test.id && x.end > T.nowMin());
+  el.innerHTML = shown.map(todoRow).join('') + hw.slice(0, 2).map(x => hwRow(x, true)).join('') +
+    (test ? '<button type="button" class="ttest" data-act="goitem" data-v="' + test.dk + '"><span>' + esc(test.title + ' ' + whenMid(test.dk)) + '</span>' + (st ? '<span class="sn">Study ' + span(st.end - st.start) + ' today, at ' + hhmm(st.start) + '</span>' : '') + '</button>' : '') +
+    (!open.length && !hw.length ? '<button type="button" class="morel in0" data-act="add">' + (l.length ? 'All done.' : 'Nothing to do. Add something with the plus.') + '</button>' : '') +
+    (left > 0 || l.some(t => t.done) || todos(T.addDays(k, 1)).length ? '<button type="button" class="morel" data-act="sheet" data-v="todos">' + (left > 0 ? left + ' more' : 'See everything') + '</button>' : '');
 }
 function addHTML(id) {
   id = id || 'add';
@@ -1298,7 +1300,7 @@ function openSheet(kind, arg) {
   if (kind === 'add') setTimeout(() => { const i = $('#addq'); if (i) i.focus(); }, 60);
 }
 function openYou() { if (S.view !== 'you') S.back = S.view; S.view = 'you'; S.sheet = null; render(); window.scrollTo(0, 0); }
-function nameSheet() { return '<h2 class="stitle">Your name</h2><p class="sub">Friends see it next to your trains.</p><input class="field" id="nm" value="' + esc(name() === 'You' ? '' : name()) + '" placeholder="Your first name" autocomplete="given-name"><div class="acts"><button type="button" class="done" data-act="nmsave">Save →</button></div>'; }
+function nameSheet() { return '<h2 class="stitle">Your name</h2><p class="sub">Friends see it next to your trains.</p><input class="field" id="nm" value="' + esc(name() === 'You' ? '' : name()) + '" placeholder="Your first name" autocomplete="given-name"><div class="acts"><button type="button" class="done" data-act="nmsave">Save</button></div>'; }
 function closeSheet() { S.sheet = null; S.arg = null; renderSheet(); }
 function renderSheet() {
   const root = $('#sheet-root'); if (!root) return;
@@ -1333,40 +1335,33 @@ function renderSheet() {
   if (S.sheet === 'todos') fillAdds();
 }
 function busSheet() {
-  const p0 = H && H.change; if (!p0) return '<h2 class="stitle">Change bus</h2><p class="sub">Nothing to change right now.</p>';
+  const p0 = H && H.change; if (!p0) return '<h2 class="stitle">Your trip</h2><p class="sub">Nothing to change right now.</p>';
   const p = (p0.dir === 'to' ? morning(p0.dk) : afternoon(p0.dk)) || p0, to = p.dir === 'to';
-  let h = '<h2 class="stitle">' + (to ? 'Change bus' : 'Change train') + '</h2><p class="sub">' + (to ? 'First lesson ' + hhmm(p.times.start) + '.' + (p.times.lateOK ? ' You can be up to ' + p.times.lateOK + ' min late.' : '') : 'School ends ' + hhmm(p.times.end) + '. Pick the train you’ll take.') + '</p>';
-  p.ways.forEach((w, i) => {
-    const chosen = i === p.chosen, diff = w.arrive - p.times.start;
-    const title = to ? (w.bus ? 'Bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) : 'Train ' + hhmm(w.train.dep)) : 'Train ' + hhmm(w.train.dep) + (w.bus ? ' · bus ' + w.bus.line + ' ' + hhmm(w.bus.at) : '');
-    const note = to ? '<span class="l2">At school ' + hhmm(w.arrive) + ' <span class="' + (diff > p.times.lateOK ? 'warn' : 'dim') + '">· ' + (diff < 0 ? (-diff) + ' min early' : diff === 0 ? 'right on time' : diff <= p.times.lateOK ? diff + ' min late, that’s ok' : diff + ' min late, too late') + '</span></span><span class="l3">Train ' + hhmm(w.train.dep) + (w.busSafe != null ? (w.busSafe < 0 ? ' · tight if the bus is late' : ' · ' + w.busSafe + ' min to spare at the station') : '') + '</span>'
-      : '<span class="l2 dim">Leave school ' + hhmm(w.leave) + ' · home ' + hhmm(w.arrive) + '</span>';
-    h += '<button type="button" class="way' + (chosen ? ' on' : '') + '" data-act="pick" data-i="' + i + '"><span class="radio"><i></i></span><span class="wt"><span class="l1">' + esc(title) + '</span>' + note + (i === p.suggested ? '<span class="l3">Suggested</span>' : '') + '</span></button>';
-  });
   S.busPlan = p;
-  return h + '<p class="fine">Times are from the timetable. Your bus usually runs a little late at this hour, so the app leaves you room on the platform.</p>';
+  return '<h2 class="stitle">' + (to ? 'To school' : 'Home') + '</h2><p class="sub">' + (to ? 'First lesson ' + hhmm(p.times.start) + '.' + (p.times.lateOK ? ' Up to ' + p.times.lateOK + ' min late is ok.' : '') : 'School ends ' + hhmm(p.times.end) + '. Pick the train you’ll take.') + '</p>' +
+    p.ways.map((w, i) => {
+      const d = w.arrive - p.times.start, nm = w.bus && to ? 'Bus ' + w.bus.line : 'Train ' + hhmm(w.train.dep);
+      const note = to ? (w.bus ? 'Train ' + hhmm(w.train.dep) + '. ' : '') + 'At school ' + hhmm(w.arrive) + (d > p.times.lateOK ? ', ' + d + ' min late' : '') + '.' : (w.bus ? 'Bus ' + w.bus.line + ' at ' + hhmm(w.bus.at) + '. ' : '') + 'Home ' + hhmm(w.arrive) + '.';
+      return '<button type="button" class="way' + (i === p.chosen ? ' on' : '') + '" data-act="pick" data-i="' + i + '" aria-pressed="' + (i === p.chosen) + '"><span class="irt"><b>' + esc(nm) + '</b><span>' + esc(note) + (i === p.suggested && i !== p.chosen ? ' Best one.' : '') + '</span></span><b class="irv">' + hhmm(w.bus && to ? w.bus.at : w.leave) + '</b></button>';
+    }).join('') + '<p class="fine">' + (to ? 'The big time is when the bus leaves your stop.' : 'The big time is when you leave school.') + '</p>';
 }
 function daySheet(k) {
-  const p = buildPlan(k), now = T.nowMin(), cur = k === T.todayKey() ? current(p, now) : null, ci = cur ? p.blocks.indexOf(cur) : -1;
-  let h = '<h2 class="stitle">' + (k === T.todayKey() ? 'Today' : esc(longDate(k))) + '</h2>';
-  if (!p.times) h += '<p class="sub">' + esc(p.holiday ? 'No school: ' + p.holiday : 'No school.') + '</p>';
-  h += p.blocks.map((b, i) => { const past = (ci >= 0 && i < ci) || isDone(k, b), nw = cur && cur.id === b.id; return '<div class="brow' + (past ? ' past' : '') + (nw ? ' now' : '') + '"><span class="t">' + hhmm(b.start) + '</span><span class="n">' + esc(b.name) + (b.note ? ' <span class="dim">· ' + esc(b.note) + '</span>' : '') + '</span></div>'; }).join('');
-  const v = TT.day(k, tts());
-  if (v && v.periods.length) {
-    h += '<div class="lessons"><div class="shead"><b>Lessons</b><span>' + (v.published ? 'posted by the school' : 'usual week, not posted yet') + '</span></div>' +
-      v.periods.map(x => '<div class="brow"><span class="t">' + esc(x.start || '') + '</span><span class="n">' + (x.status === 'cancelled' ? '<span class="warn">' + esc((x.was && x.was[0] ? subj(x.was[0]) : 'Lesson') + ' is off') + '</span>' : esc(x.items.map(e => subj(e.subject)).join(' / ')) + (x.status === 'changed' || x.status === 'added' ? ' <span class="warn">' + (x.status === 'added' ? 'added' : 'changed') + '</span>' : '')) + '</span></div>').join('') +
-      (v.notes || []).map(n => '<p class="fine">' + esc(n.text || n) + '</p>').join('') + '</div>';
-  }
-  return h;
+  const p = buildPlan(k), isT = k === T.todayKey(), on = p.blocks.filter(b => b.kind !== 'wake' && b.kind !== 'sleep'), its = schoolItems(k, 0).filter(x => x.dk === k && !x.done).concat(isT ? lateHw() : []), l = todos(k), v = TT.day(k, tts());
+  let h = '<h2 class="stitle">' + esc(when(k)) + '</h2>' + (Math.abs(T.daysFrom(k)) < 7 ? '<p class="sub">' + esc(longDate(k)) + '</p>' : '') + skyline(p, isT ? T.nowMin() : null) +
+    (on.length ? on.map(b => iconRow(KIND_ICON[b.kind], b.name, b.trip ? 'Train ' + hhmm(b.trip.pick.train.dep) + ', ' + (b.trip.dir === 'to' ? 'there ' : 'home ') + hhmm(b.trip.pick.arrive) : span(b.end - b.start), hhmm(b.start))).join('') : '<p class="dim">' + esc(p.holiday ? holidayName(p.holiday) + '.' : 'Nothing planned.') + '</p>');
+  if (its.length) h += '<h3 class="sec">For this day</h3>' + its.map(x => x.kind === 'hw' ? hwRow(x, x.dk < k) : '<div class="irow"  data-id="' + esc(x.id) + '"><button type="button" class="ttest" data-act="imenu"><span>' + esc(x.title) + '</span></button></div>').join('');
+  const real = v ? v.periods.filter(x => x.items.length || x.status === 'cancelled') : [];
+  if (p.times && real.length) h += '<h3 class="sec">Lessons</h3>' + real.map(x => '<div class="les"><span>' + esc(x.start || '') + '</span>' + (x.status === 'cancelled' ? '<s>' + esc(x.was && x.was[0] ? subj(x.was[0]) : 'Lesson') + '</s><b>off</b>' : '<span class="ln0">' + esc(Array.from(new Set(x.items.map(e => subj(e.subject)))).sort().map((n, i) => i ? low(n) : n).join(' or ')) + '</span>' + (x.status === 'changed' || x.status === 'added' ? '<span>' + x.status + '</span>' : '')) + '</div>').join('') +
+    '<p class="fine">' + (v.published ? 'Posted by the school.' : 'The usual week. The school hasn’t posted this day yet.') + '</p>' + (v.notes || []).map(n => '<p class="fine">' + esc(n.text || n) + '</p>').join('');
+  return h + (l.length ? '<h3 class="sec">To do</h3>' + l.map(todoRow).join('') : '');
 }
 function todosSheet() {
-  let h = '<h2 class="stitle">To do</h2><div class="lists">';
+  let h = '<h2 class="stitle">To do</h2>' + addHTML('add2') + '<div class="lists">';
   for (let off = 0; off < 7; off++) {
     const k = T.addDays(T.todayKey(), off), l = todos(k);
-    if (!l.length && off > 1) continue;
-    h += '<div class="tgroup"><div class="shead"><b>' + esc(when(k)) + '</b><span>' + (l.length ? l.filter(t => !t.done).length + ' left' : 'nothing yet') + '</span></div>' + l.map(todoRow).join('') + '</div>';
+    if (l.length) h += '<h3 class="sec">' + esc(when(k)) + '</h3>' + l.map(todoRow).join('');
   }
-  return h + '</div>' + addHTML('add2');
+  return h + '</div>';
 }
 function fillAdds() { document.querySelectorAll('form[data-form="add"]').forEach(updateAdd); }
 function menuSheet() {
@@ -1386,7 +1381,7 @@ function stopRows(act) {
   const q = S.stopQ.trim().toLowerCase();
   const all = Object.keys(seen).map(code => ({ code, name: C.stopName(code), lines: Array.from(seen[code]).sort() })).filter(x => !q || x.name.toLowerCase().indexOf(q) >= 0 || x.code.indexOf(q) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'he'));
   const max = 60;
-  return all.slice(0, max).map(x => '<button type="button" class="stop" data-act="' + act + '" data-v="' + x.code + '"><span><b>' + esc(x.name) + '</b><span class="dim">Stop ' + x.code + ' · lines ' + x.lines.join(', ') + '</span></span>' + (c.home.stop === x.code ? '<span class="acc">✓</span>' : '') + '</button>').join('') +
+  return all.slice(0, max).map(x => '<button type="button" class="stop" data-act="' + act + '" data-v="' + x.code + '"><span><b>' + esc(x.name) + '</b><span class="dim">Stop ' + x.code + ', bus ' + x.lines.join(', ') + '</span></span>' + (c.home.stop === x.code ? '<span class="tk">' + ICON.tick + '</span>' : '') + '</button>').join('') +
     (all.length > max ? '<p class="fine">' + (all.length - max) + ' more stops. Type to find yours.</p>' : '') + (!all.length ? '<p class="dim">No stop found. Try part of the street name, or the number on the sign.</p>' : '');
 }
 function stopsSheet() {
@@ -1408,8 +1403,8 @@ function renderSetup() {
   } else if (S.step === 'groups') {
     const groups = TT.groupSubjects(), mineHas = g => (s.mine || []).some(x => TT.norm(String(x).split('|')[0]) === g);
     h += '<h1 class="big">Which groups are you in?</h1><p class="small">Some lessons split into groups. Tick yours, so your day starts and ends at the right time.</p><div class="pad">' +
-      groups.map(g => '<button type="button" class="chk' + (mineHas(g.s) ? ' on' : '') + '" data-act="grpPick" data-v="' + esc(g.s) + '"><i></i><span>' + esc(subj(g.s) === g.s ? g.s : subj(g.s) + ' · ' + g.s) + '</span></button>').join('') +
-      '</div><button type="button" class="done" data-act="su-next" data-v="stop">Next →</button>';
+      groups.map(g => '<button type="button" class="chk' + (mineHas(g.s) ? ' on' : '') + '" data-act="grpPick" data-v="' + esc(g.s) + '"><i></i><span>' + esc(subj(g.s) === g.s ? g.s : subj(g.s) + ' (' + g.s + ')') + '</span></button>').join('') +
+      '</div><button type="button" class="done" data-act="su-next" data-v="stop">Next</button>';
   } else if (S.step === 'stop') {
     h += '<h1 class="big">Where do you get the bus?</h1><p class="small">The stop where you get on in the morning. Type the street (in Hebrew) or the number on the stop sign.</p>' +
       '<input class="field acc" id="suq" value="' + esc(S.stopQ) + '" placeholder="Search for your stop" autocomplete="off"><div class="stoplist su-list">' + stopRows('su-stop') + '</div>' +
@@ -1419,7 +1414,7 @@ function renderSetup() {
     h += '<h1 class="big">Can you come in a bit late?</h1><p class="small">Some classes come from another city and are allowed to arrive after the first lesson starts. Leave it at 0 if you can’t.</p><div class="pad">' +
       '<div class="srow"><span>I can arrive up to</span><span class="step"><button type="button" data-act="late" data-v="-1" aria-label="Less">−</button><b>' + lateMin + ' min late</b><button type="button" data-act="late" data-v="1" aria-label="More">+</button></span></div>' +
       (lateMin > 0 ? '<button type="button" class="tog' + (s.lateAll ? '' : ' on') + '" data-act="lateAll"><span>Only on days that start at 07:45</span><i></i></button>' : '') +
-      '</div><button type="button" class="done" data-act="su-done">Show my day →</button>';
+      '</div><button type="button" class="done" data-act="su-done">Show my day</button>';
   }
   app.innerHTML = h + '</div>';
   if (S.step === 'stop') { const i = $('#suq'); if (i && !('ontouchstart' in window)) i.focus(); }
@@ -1428,11 +1423,11 @@ function renderSetup() {
 /* ---------- sign in ---------- */
 function loginHTML() {
   const up = S.creating;
-  return '<div class="login"><svg viewBox="0 0 100 100" class="ltick" aria-hidden="true"><path d="M18 52 L42 74 L84 24"/></svg><h1 class="big">' + (up ? 'Make your account.' : 'Your day, sorted.') + '</h1>' +
+  return '<div class="login"><svg viewBox="0 0 100 100" class="ltick" aria-hidden="true"><circle cx="50" cy="50" r="50"/><path d="M30 52 L44 66 L71 37"/></svg><h1 class="big">' + (up ? 'Make your account' : 'Your day, sorted') + '</h1>' +
     '<p class="small">' + (up ? 'Takes a minute. No email to confirm.' : 'Sign in with your account.') + '</p><form data-form="login" class="lform">' +
     (up ? '<input class="field" name="name" placeholder="Your first name" autocomplete="given-name" required>' : '') +
     '<input class="field" name="email" type="email" placeholder="Email" autocomplete="email" required><input class="field" name="pw" type="password" placeholder="' + (up ? 'Pick a password (6+ characters)' : 'Password') + '" autocomplete="' + (up ? 'new-password' : 'current-password') + '" required minlength="6">' +
-    '<p class="msg" role="alert">' + esc(S.msg || '') + '</p><button type="submit" class="done"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? (up ? 'Making it…' : 'Signing in…') : (up ? 'Create account' : 'Sign in')) + ' →</button></form>' +
+    '<p class="msg" role="alert">' + esc(S.msg || '') + '</p><button type="submit" class="done"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? (up ? 'Making it' : 'Signing in') : (up ? 'Create account' : 'Sign in')) + '</button></form>' +
     '<button type="button" class="link" data-act="swapLogin">' + (up ? 'I already have an account' : 'New here? Make an account') + '</button></div>';
 }
 
@@ -1443,11 +1438,9 @@ document.addEventListener('click', e => {
   const a = el.dataset.act, v = el.dataset.v;
   if (S.view === 'setup') S.suTouched = true;
   if (a === 'tab') { S.view = v; closeSheet(); render(); window.scrollTo(0, 0); if (v === 'friends') loadFriends(true); return; }
-  if (a === 'goitem') { // straight to the day it's due (late homework waits on today)
-    const t = T.todayKey(), sat = T.addDays(t, 6 - T.weekday(t));
-    S.dayOpen = v > t && v <= sat ? v : t; S.view = 'week'; closeSheet(); render(); window.scrollTo(0, 0);
-    const to = v > sat ? $('.coming') : S.dayOpen !== t ? ($('.wday .ring.on') || document.body).closest('.wday') : null;
-    if (to) to.scrollIntoView({ block: v > sat ? 'start' : 'center' });
+  if (a === 'goitem') { // straight to the day it's due
+    S.view = 'week'; closeSheet(); render(); window.scrollTo(0, 0);
+    if (T.daysFrom(v) <= 6) openSheet('day', v); else if ($('.later')) $('.later').scrollIntoView({ block: 'start' });
     return;
   }
   if (a === 'hwtick') { setHomework(el.closest('.irow').dataset.id, true); buzz(); return; }
@@ -1461,7 +1454,8 @@ document.addEventListener('click', e => {
   if (a === 'addgo') return addGo();
   if (a === 'try') { S.addText = v; S.addPick = null; const i = $('#addq'); if (i) { i.value = v; i.focus(); } return renderSheet(); }
   if (a === 'seeweek') { closeSheet(); S.view = 'week'; render(); window.scrollTo(0, 0); return; }
-  if (a === 'dayopen') { S.dayOpen = S.dayOpen === v ? '' : v; renderWeek(); return; }
+  if (a === 'dayopen') return openSheet('day', v);
+  if (a === 'frlook') { const r = ride(); S.frLook = { k: r.dk + r.dir, t: +v }; S.frMoved = true; renderFriends(); return; }
   if (a === 'rename') return openSheet('name');
   if (a === 'nmsave') { const i = $('#nm'), n = i ? i.value.trim() : ''; if (n) settings.set('name', n); closeSheet(); render(); return; }
   if (a === 'groupsopen') { S.groupsOpen = !S.groupsOpen; renderYou(); return; }
@@ -1515,8 +1509,8 @@ document.addEventListener('click', e => {
   if (a === 'saveuser') { const i = $('#userq'); friendAction('user', i ? i.value : ''); return; }
   if (a === 'frAsk') { const i = $('#friendq'); friendAction('ask', i ? i.value : ''); return; }
   if (a === 'frYes' || a === 'frNo') { friendAction(a === 'frYes' ? 'yes' : 'no', v); return; }
-  if (a === 'join') { const r = ride(); joinTrain(+v, r); FR.alert = null; renderFriends(); return; }
-  if (a === 'confirm') { const r = ride(), home = r.dir === 'home', cur = rideOk(r.dk, home); setRideOk(r.dk, home, cur === +v ? null : +v); buzz(); return; }
+  if (a === 'join') { if (!shareTrip()) setShare(true); const r = ride(); joinTrain(+v, r); FR.alert = null; S.frLook = null; S.frMoved = true; renderFriends(); return; }
+  if (a === 'confirm') { if (!shareTrip()) setShare(true); const r = ride(), home = r.dir === 'home', cur = rideOk(r.dk, home); setRideOk(r.dk, home, cur === +v ? null : +v); buzz(); return; }
   if (a === 'alertx') { FR.alert = null; renderFriends(); return; }
   if (a === 'share') { setShare(v === '1'); return; }
   if (a === 'close') return closeSheet();
@@ -1547,9 +1541,7 @@ document.addEventListener('click', e => {
   if (a === 'hwdone' || a === 'idel') { const it = findItem(S.arg.id); closeSheet(); if (!it) return; if (a === 'hwdone') setHomework(it.id, true); else removeItem(it); return; }
   if (a === 'when') { S.forTomorrow = v === '1'; fillAdds(); const f = el.closest('form'); if (f.querySelector('input').value) f.querySelector('input').focus(); return; }
   if (a === 'pick') { const p = S.busPlan, w = p && p.ways[+el.dataset.i]; closeSheet(); if (w) { choose(w, p); buzz(); } return; }
-  if (a === 'wk') { S.weekOff = Math.max(0, S.weekOff + +v); renderWeek(); window.scrollTo(0, 0); return; }
   if (a === 'grp') { S.open[v] = !S.open[v]; renderWeek(); return; }
-  if (a === 'testsonly') { S.testsOnly = v === '1'; renderWeek(); return; }
   if (a === 'grpPick') { setTT(s => { const has = (s.mine || []).some(x => TT.norm(String(x).split('|')[0]) === v); s.mine = has ? (s.mine || []).filter(x => TT.norm(String(x).split('|')[0]) !== v) : (s.mine || []).concat([v]); }); return; }
   if (a === 'late') { setTT(s => { const cur = s.lateMin != null ? +s.lateMin : (s.early ? Math.max(0, T.tm(s.early) - 465) : 0); s.lateMin = Math.max(0, Math.min(30, cur + 5 * +v)); if (s.lateAll == null) s.lateAll = false; }); return; }
   if (a === 'lateAll') { setTT(s => { s.lateAll = !s.lateAll; if (s.lateMin == null) s.lateMin = 0; }); return; }
@@ -1606,7 +1598,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) c
 function drawTick() {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'bigtick'); s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = '<path d="M18 52 L42 74 L84 24" pathLength="100"/>';
+  s.innerHTML = '<circle cx="50" cy="50" r="50"/><path d="M30 52 L44 66 L71 37" pathLength="100"/>';
   document.body.appendChild(s);
   setTimeout(() => s.remove(), 1000);
 }

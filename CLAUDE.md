@@ -22,7 +22,7 @@ A personal life-dashboard **PWA**. One owner uses it daily, installed as a home-
 - **Keys the new apps added:** `uid:settings` → `tankRest`, `tankOffer`, `tankShows`, `tankPhotos`, `tapeSkip`, `tapeOffer`, `tapeReader`, `claudeKey` (the private link for the owner's own Claude, `api/tape.js?k=…`). Lessons: `uid:tape-YYYY-MM`, `uid:tape-text-<id>`, `uid:tape-exams`. The sound itself never leaves the phone.
 - **AI cost:** one purse of $5 in total (`TAPE_BUDGET_USD`, row `ai:tape-spent`), only for accounts on `ai:allowlist`. Lesson text: approved by the owner. Photos of food use the same purse: **not approved yet**, the app asks before the first one. API or the owner's own Claude: they decide later.
 - **Not checked yet:** a real Claude answer to the lesson and food-photo prompts, and everything that needs the real phone (microphone, camera, place watching, widgets on the Home Screen, their real account). Nothing is installed on the phone yet.
-- **Still to do:** the website (`tick/`) has the old orange look; bring it to this one, and show friends' live bus status there too. Ideas for later are in `docs/later.md`.
+- **The website has the same look since v3.2.0** (31 Dec), with friends' live bus status. Ideas for later are in `docs/later.md`.
 
 
 **2026-12-19: the owner is moving to a native iPhone app ("Tick", in `ios/`, see §10).** They found the web app messy, generic and laggy and stopped using it. The website stays live for Android friends and keeps working on the same data.
@@ -362,13 +362,14 @@ tick/index.html   shell: Supabase vendor script + single-client patch + acctGuar
 tick/core.js      window.TK: Israel time (Intl, Asia/Jerusalem), sign-in / sign-up (/api/account), Row() (port of
                   v3 Row, saves via app_state_patch), startSync. Also the small window.DASH that v3/commute.js
                   and v3/timetable.js need (they are reused as the engine).
-tick/app.js       screens: Today (strip, big sentence, to-dos, one add box), Week (focus + days that open + Coming up),
-                  Gym & food, Friends, You (the settings page), the round + "Add anything" sheet, small sheets (change
-                  bus, day, to-dos, stop picker, routine, workout, set, goals, add a friend), the trip planner, routine /
-                  study plan, gym, food and friends logic and SmartAdd parser (ports of ios/Tick/Engine), undo bar.
-tick/tick.css     the iPhone app's look (tokens per ios/Shared/Theme.swift).
-tick/fonts/       Syne ExtraBold, Geist, Geist Mono (OFL).
+tick/app.js       screens: Today (`hero()` = port of ios/Tick/Engine/Moment.swift, then the trip's legs or the next
+                  three things, then to-dos), Week (`dayLine`: a bar per day, tap opens `daySheet`; Later), Gym & food,
+                  Friends (`friendStatus` = the iPhone's live status, else a fresh location, else the plan), You,
+                  the round + "Add anything" sheet, small sheets, setup, sign-in, the planners and the SmartAdd parser.
+tick/tick.css     the approved black, white and grey look (dark default + light). Uses the phone's own font.
+tick/icon.svg     the iPhone icon (white disc, black tick); the PNGs are made from it.
 ```
+- `presence.trip` is shared with the iPhone app: the phone writes `live` (on the bus, at the station) into it, so `publishTrip()` reads the row first and keeps today's `live`. Don't upsert that row without it.
 - Same rows and keys as the iPhone app (§10). Change one, change both: the planner, day plan, hero sentences and parser mirror the Swift files.
 - First open asks the same four questions as the iPhone app (`renderSetup`); `?demo=new` shows it.
 - Test: `node tools/serve.js .`, then `/tick/?demo&now=2026-12-21T06:40` (sample data, no writes, pretend time); `&tab=week|body|friends|you`, `&body=food`, `&sheet=bus|day|todos|add` (`&add=text` fills the + box), `&debug` (error bar). Headless Chrome can't go below 500 px wide by window size, so emulate the phone through DevTools (`Emulation.setDeviceMetricsOverride`).
