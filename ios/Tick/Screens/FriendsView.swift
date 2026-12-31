@@ -103,29 +103,11 @@ struct FriendsView: View {
                 .padding(.vertical, -6).padding(.leading, Look.side - 5)
             Text(who(t, r, isMine: isMine, way: way, mine: mine)).face(.body).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 44, alignment: .topLeading).padding(.horizontal, Look.side)
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(all.filter { $0 == t || r.dk != IL.today || $0 >= IL.nowMin }, id: \.self) { u in
-                        let l = on(u, r).map(\.display)
-                        Button { Buzz.tap(); withAnimation(Look.quick) { motor.place(Double(u)) } } label: {
-                            VStack(spacing: 1) {
-                                Text(IL.hhmm(u)).face(.body, .semibold).monospacedDigit()
-                                if !l.isEmpty { Text(l.count > 2 ? "\(l[0]) and \(l.count - 1) more" : l.joined(separator: ", ")).face(.small) }
-                            }
-                            .foregroundStyle(u == t ? pal.bg : pal.ink)
-                            .padding(.horizontal, 20).frame(height: 64)
-                            .background(pal.ink.opacity(u == t ? 1 : 0.13), in: .capsule)
-                        }
-                        .buttonStyle(PressRow())
-                    }
-                }
-                .padding(.horizontal, Look.side)
-            }
-            .scrollIndicators(.hidden).padding(.top, 10).padding(.bottom, 14)
-                .accessibilityElement().accessibilityLabel("Trains").accessibilityValue("\(IL.hhmm(t)). \(who(t, r, isMine: isMine, way: way, mine: mine))")
-                .accessibilityAdjustableAction { d in
-                    if let i = all.firstIndex(of: t) { motor.glide(to: Double(all[min(max(0, i + (d == .increment ? 1 : -1)), all.count - 1)])) }
-                }
+            Chips(all: all.filter { $0 == t || r.dk != IL.today || $0 >= IL.nowMin }.map { u in
+                let l = on(u, r).map(\.display)
+                return .init(id: u, top: IL.hhmm(u), under: l.count > 2 ? "\(l[0]) and \(l.count - 1) more" : l.joined(separator: ", "))
+            }, on: t) { motor.place(Double($0)) }
+                .padding(.top, 10).padding(.bottom, 14)
         }
         .padding(.top, 26)
     }

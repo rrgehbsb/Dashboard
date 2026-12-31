@@ -167,27 +167,11 @@ private struct Ahead: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(lines) { r in
-                Button { if let t = r.trip { openTrip(t) } } label: { row(r) }
+                Button { if let t = r.trip { openTrip(t) } } label: { PlanRow(icon: r.icon, name: r.name, note: r.note, at: r.at) }
                     .buttonStyle(PressRow()).allowsHitTesting(r.trip != nil)
             }
         }
         .padding(.horizontal, Look.side)
-    }
-
-    private func row(_ r: Line) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: r.icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(pal.ink)
-                .frame(width: 46, height: 46).background(pal.ink.opacity(0.13), in: .circle)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(r.name).face(.body, .semibold).fixedSize(horizontal: false, vertical: true)
-                if !r.note.isEmpty { Text(r.note).face(.small).foregroundStyle(pal.dim) }
-            }
-            Spacer(minLength: 8)
-            Text(IL.hhmm(r.at)).face(.lead, .semibold).monospacedDigit()
-        }
-        .foregroundStyle(pal.ink).multilineTextAlignment(.leading)
-        .frame(minHeight: 62)
-        .accessibilityElement(children: .combine)
     }
 
     private var lines: [Line] {
@@ -201,7 +185,31 @@ private struct Ahead: View {
             Line(id: b.id, icon: icon(b.kind), name: b.name, note: IL.span(b.end - b.start), at: b.start, trip: b.trip)
         }
     }
-    private func icon(_ k: DayPlan.Kind) -> String {
+    private func icon(_ k: DayPlan.Kind) -> String { PlanRow.icon(k) }
+}
+
+/// One thing in a day: a round picture, what it is, a quieter line, and when.
+struct PlanRow: View {
+    let icon: String, name: String
+    var note = ""
+    let at: Int
+    @Environment(\.pal) private var pal
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(pal.ink)
+                .frame(width: 46, height: 46).background(pal.ink.opacity(0.13), in: .circle)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).face(.body, .semibold).fixedSize(horizontal: false, vertical: true)
+                if !note.isEmpty { Text(note).face(.small).foregroundStyle(pal.dim).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 8)
+            Text(IL.hhmm(at)).face(.lead, .semibold).monospacedDigit()
+        }
+        .foregroundStyle(pal.ink).multilineTextAlignment(.leading)
+        .frame(minHeight: 62)
+        .accessibilityElement(children: .combine)
+    }
+    static func icon(_ k: DayPlan.Kind) -> String {
         switch k {
         case .school: "book.fill"
         case .study: "pencil"
@@ -209,53 +217,6 @@ private struct Ahead: View {
         case .routine: "star.fill"
         case .tripTo, .tripHome: "bus.fill"
         case .sleep, .wake: "moon.fill"
-        }
-    }
-}
-
-/// Your day drawn as marks: tall where something's on, short where you're free.
-struct DayRuler: View {
-    let plan: DayPlan
-    var next: DayPlan? = nil      // tomorrow, joined on at midnight
-    let motor: RulerMotor
-    let now: Double
-    @Environment(AppModel.self) private var app
-    @Environment(\.pal) private var pal
-    private let per: CGFloat = 1.6 // points per minute
-
-    var body: some View {
-        let shape = app.cached("shape" + plan.dk + (next == nil ? "" : "+")) { DayShape(app, plan, next) }
-        RulerFace(value: motor.value, perUnit: per, step: 5, range: 0...(next == nil ? 1560 : 2880), height: 128, base: 84, handHeight: 64,
-                  mark: { u in
-                      var k = shape.mark(Int(u))
-                      if u < now - 2.5 { k.opacity *= 0.4 }
-                      return k
-                  },
-                  label: { u in Int(u) % 60 == 0 ? "\((Int(u) / 60) % 24):00" : nil },
-                  extra: { ctx, size, x in names(&ctx, size, x, shape) })
-            .rulerDrag(motor, perUnit: per)
-            .onAppear { motor.edges = shape.starts }
-            .onChange(of: shape.starts) { _, s in motor.edges = s }
-            .accessibilityElement()
-            .accessibilityLabel("Your day")
-            .accessibilityValue(Moments.at(app, plan, Int(motor.value)).lead + " at " + IL.hhmm(Int(motor.value)))
-            .accessibilityAdjustableAction { d in motor.glide(to: motor.value + (d == .increment ? 30 : -30)) }
-    }
-
-    /// What's coming, written above its first mark. It fades as it reaches the hand
-    /// (the big sentence takes over from there).
-    private func names(_ ctx: inout GraphicsContext, _ size: CGSize, _ x: (Double) -> CGFloat, _ shape: DayShape) {
-        var free: CGFloat = -100
-        for b in shape.blocks where b.kind != .wake {
-            let px = x(Double(b.start))
-            guard px < size.width + 40, px > Look.side - 40, px >= free else { continue }
-            let t = ctx.resolve(Text(b.name).font(.system(size: 15, weight: .medium)).foregroundStyle(pal.ink))
-            let near = min(1, max(0, (px - Look.side - 6) / 26))
-            var c = ctx
-            c.opacity = near * (Double(b.start) < now ? 0.4 : 0.92)
-            let w = t.measure(in: CGSize(width: 400, height: 30)).width
-            c.draw(t, at: CGPoint(x: px + 1, y: 50), anchor: .leading)
-            if near > 0.2 { free = px + w + 14 }
         }
     }
 }

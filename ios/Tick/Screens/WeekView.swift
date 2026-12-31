@@ -98,30 +98,31 @@ struct Skyline: View {
     }
 }
 
-/// One day up close: turn the ruler through it, or read it top to bottom.
+/// One day up close, top to bottom.
 struct DaySheet: View {
     let dk: String
     @Environment(AppModel.self) private var app
     @Environment(\.pal) private var pal
-    @State private var motor = RulerMotor(420, in: 0...1560, step: 5, bigStep: 60)
     @State private var trip: TripPlan? = nil
 
     var body: some View {
         let plan = app.plan(dk)
-        let m = Moments.at(app, plan, Int(motor.value))
+        let on = plan.blocks.filter { $0.kind != .wake && $0.kind != .sleep }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(IL.when(dk)).face(.small, .medium).foregroundStyle(pal.faint)
-                    Text(m.lead).face(.title).padding(.top, 6)
-                    Text(IL.hhmm(m.clock ?? 0)).face(.number(96)).padding(.top, -4).padding(.leading, -4)
-                    Text(m.line).face(.body).foregroundStyle(pal.dim).frame(minHeight: 24, alignment: .topLeading)
+                    Text(IL.when(dk)).face(.title)
+                    if IL.daysFrom(dk) < 7 { Text(IL.longDate(dk)).face(.body).foregroundStyle(pal.dim) }
+                    Skyline(shape: DayShape(app, plan), now: dk == IL.today ? IL.nowMin : nil).frame(height: 14).padding(.top, 18).padding(.bottom, 12)
+                    if on.isEmpty { Text(plan.holiday.map(Moments.holiday) ?? "Nothing planned.").face(.body).foregroundStyle(pal.dim).frame(minHeight: 44) }
+                    ForEach(on) { b in
+                        Button { trip = b.trip } label: { PlanRow(icon: PlanRow.icon(b.kind), name: b.name, note: b.trip.map(way) ?? IL.span(b.end - b.start), at: b.start) }
+                            .buttonStyle(PressRow()).allowsHitTesting(b.trip != nil)
+                    }
                 }
-                .padding(.horizontal, Look.side).padding(.top, 30)
-                DayRuler(plan: plan, motor: motor, now: dk == IL.today ? IL.nowSec / 60 : -1).padding(.top, 10)
+                .foregroundStyle(pal.ink).padding(.horizontal, Look.side).padding(.top, 34)
                 VStack(alignment: .leading, spacing: 34) {
                     school(plan)
-                    ride(plan)
                     let todo = app.todos(dk)
                     if !todo.isEmpty { Part(title: "To do") { ForEach(todo) { TodoRow(t: $0) } } }
                 }
@@ -129,10 +130,12 @@ struct DaySheet: View {
             }
         }
         .sheet(item: $trip) { TripSheet(plan: $0).sheetLook(pal, app) }
-        .onAppear {
-            let first = plan.blocks.first { $0.kind != .wake }
-            motor.place(Double(dk == IL.today ? IL.nowMin : first?.start ?? 480))
-        }
+    }
+
+    /// "Bus 74, train 07:19, there 07:53"
+    private func way(_ t: TripPlan) -> String {
+        let bus = (t.dir == "to" ? t.pick.bus : t.pick.hzBus).map { "Bus \($0.line), train" } ?? "Train"
+        return "\(bus) \(IL.hhmm(t.pick.train.dep)), \(t.dir == "to" ? "there" : "home") \(IL.hhmm(t.pick.arrive))"
     }
 
     @ViewBuilder private func school(_ plan: DayPlan) -> some View {
@@ -169,19 +172,6 @@ struct DaySheet: View {
                 }
                 Text(v.published ? "Posted by the school." : "The usual week. The school hasn’t posted this day yet.").face(.small).foregroundStyle(pal.faint).padding(.top, 8)
                 ForEach(v.notes, id: \.self) { Text($0).face(.small).foregroundStyle(pal.dim).padding(.top, 6) }
-            }
-        }
-    }
-
-    @ViewBuilder private func ride(_ plan: DayPlan) -> some View {
-        if plan.morning != nil || plan.afternoon != nil {
-            Part(title: "Getting there and back") {
-                ForEach([plan.morning, plan.afternoon].compactMap { $0 }, id: \.dir) { t in
-                    Button { trip = t } label: {
-                        ValueLine(label: t.dir == "to" ? (t.pick.bus.map { "Bus \($0.line) at \(IL.hhmm($0.at))" } ?? "Train \(IL.hhmm(t.pick.train.dep))") : "Train home \(IL.hhmm(t.pick.train.dep))",
-                                  value: t.dir == "to" ? "leave \(IL.hhmm(t.pick.leave))" : "home \(IL.hhmm(t.pick.arrive))")
-                    }.buttonStyle(PressRow())
-                }
             }
         }
     }
