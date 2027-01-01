@@ -471,8 +471,8 @@ const NOW = '2026-07-28', OLD = ['2025-11-25', '2025-06-18', '2025-03-26'], V = 
 async function connector(req, res, key) {
   res.setHeader('Cache-Control', 'no-store');
   const from = req.headers.origin;
-  if (from && !/^https:\/\/([a-z0-9-]+\.)*(claude\.ai|claude\.com|anthropic\.com)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from)) return res.status(403).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Not from here.' } });
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).send('This is the private link between your Claude and Tape. Paste it in Claude: Settings, Connectors, Add custom connector.'); }
+  if (from && !/^https:\/\/([a-z0-9-]+\.)*(claude\.ai|claude\.com|anthropic\.com|grok\.com|x\.ai)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from)) return res.status(403).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Not from here.' } });
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).send('This is the private link to your lessons. Paste it in Claude (Settings, Connectors, Add custom connector) or Grok (grok.com/connectors, New Connector, Custom).'); }
   let m; try { m = req.body; if (typeof m === 'string') m = JSON.parse(m); } catch (e) { m = null; }
   if (!m || typeof m !== 'object') return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON.' } });
   const who = await owner(key);

@@ -93,6 +93,10 @@ const lines = n => Array.from({ length: n }, (_, i) => [i * 9, i * 9 + 8, SAY[i 
   ok('photo: from the same money', Object.values(row('ai:tape-spent')).some(v => v.what === 'tank-photo' && v.usd > 0 && v.usd < 0.09), row('ai:tape-spent'));
   put('ai:tape-spent', { a: { usd: 5 } }); c3 = P.calls(); ok('photo: money used up', (await food({ image: JPG, token: tok(A) })).j.error === 'budget' && P.calls() === c3);
   r = await food({ text: '2 eggs and toast', token: tok(A) }); ok('typed food', r.j.ok && r.j.items.length === 2 && r.j.items[0].qty_desc === '2', r.j); ok('typed food: signed out', (await food({ text: 'egg' })).j.error === 'auth');
+  /* the private link answers Claude and Grok, and no other website */
+  const knock = async o => (await fetch(H + '/api/tape?k=' + '0'.repeat(48), { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: o }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' })).status;
+  ok('link: Claude and Grok', await knock('https://claude.ai') === 401 && await knock('https://grok.com') === 401 && await knock('https://api.x.ai') === 401); // 401: let in, but not a real key
+  ok('link: nobody else', await knock('https://evil.com') === 403 && await knock('https://grok.com.evil.com') === 403 && await knock('https://notx.ai') === 403);
   /* the key stopped working: nothing is charged, and only the owner hears the details */
   put('ai:tape-spent', { a: { usd: 1 } }); process.env.CLAUDE_FAIL = '401';
   r = await T.pay({ uid: A.uid, owner: true }, 'notes', 0.1, bill => T.claude({ model: T.BEST, system: 's', text: 't', schema: {}, max: 100, effort: 'low', until: Date.now() + 20000, bill })).catch(e => e);
