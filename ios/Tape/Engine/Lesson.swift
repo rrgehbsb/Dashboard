@@ -19,6 +19,7 @@ struct Lesson: Codable, Identifiable, Hashable {
     var heard = false
     var at: Double = 0           // last change (ms), the newest wins between devices
     var gone = false             // deleted (kept as a mark, so another device doesn't bring it back)
+    var ears: Int? = nil         // how many times Tape has listened to it (Again)
 
     var name: String { subject.isEmpty ? "Lesson" : Subjects.name(subject) }
     var end: Int { start + Int((seconds / 60).rounded()) }

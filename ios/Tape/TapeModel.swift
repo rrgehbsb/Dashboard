@@ -41,9 +41,16 @@ final class TapeModel: Base, KnowsSchool {
         deck.onTurn = { [weak self] in if let self { TapeSnap.soon(self) } }
         if demo { Sample.fill(self) }
         Task { await school.load(cls: schoolSettings.cls) }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        if plug == nil {
+            plug = NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { if self.charging { self.again() } else { self.hush() } } }
+            }
+        }
     }
     override func stopped() {
         deck.close()
+        hush()
         if rec.running { rec.stop() }
         tapes.close()
         TapeSnap.clear()
@@ -56,6 +63,7 @@ final class TapeModel: Base, KnowsSchool {
         await think()
         Live.plan(self)
         TapeSnap.soon(self)
+        again()
     }
 
     /// Woken from outside (Shortcuts, Siri, the lock screen): wait for this phone's copy of the
@@ -68,6 +76,7 @@ final class TapeModel: Base, KnowsSchool {
     /// At night, on its own: finish what's left and let Claude read what it couldn't at school.
     static let later = "io.github.rrgehbsb.tape.process"
     func planLater() {
+        planAgain()
         guard signedIn, !demo, !rec.running, !tapes.leftovers().isEmpty || (reader == .api && brainTrouble == nil && tapes.list.contains { $0.unread }) else { return }
         let r = BGProcessingTaskRequest(identifier: Self.later)
         r.requiresNetworkConnectivity = true
@@ -148,6 +157,73 @@ final class TapeModel: Base, KnowsSchool {
         await press(id)
         await think(id)
         TapeSnap.soon(self)
+        again()
+    }
+
+    // MARK: a second listen, while the phone charges
+
+    static let night = "io.github.rrgehbsb.tape.again"
+    @ObservationIgnored private var plug: NSObjectProtocol?
+    @ObservationIgnored private var halt: Halt?
+    @ObservationIgnored private var relisten: Task<Void, Never>?
+    @ObservationIgnored private let ears = DispatchQueue(label: "tape.again", qos: .utility)
+    private var charging: Bool { [.charging, .full].contains(UIDevice.current.batteryState) || UserDefaults.standard.bool(forKey: "again") }
+    /// Lessons of the last two weeks that were only heard once.
+    private var once: [Lesson] {
+        let from = IL.add(IL.today, -14)
+        return tapes.list.filter { $0.state == .written && $0.ears == nil && $0.seconds >= 20 && $0.dk >= from && tapes.here.contains($0.id) }
+    }
+    /// A recording starts, the cable comes out: stop. What's heard so far is kept for next time.
+    func hush() { halt?.on = true }
+    private func again() { Task { await listenAgain() } }
+
+    /// Hears each lesson more times and keeps the words most of them agree on (see Again).
+    func listenAgain(night: Bool = false) async {
+        while let t = relisten {
+            let stopped = halt?.on == true
+            await t.value
+            if !stopped { return } // it was already being done
+        }
+        guard signedIn, !demo, !rec.running, night || charging, !once.isEmpty else { return }
+        let h = Halt()
+        halt = h
+        let t = Task { await hearAll(h); relisten = nil; halt = nil }
+        relisten = t
+        await t.value
+    }
+    private func hearAll(_ h: Halt) async {
+        for l in once {
+            guard !h.on, !rec.running else { return }
+            let u = tapes.sound(l.id), half = tapes.passes(l.id)
+            let heard: [Ear.Word]? = await withCheckedContinuation { c in ears.async { c.resume(returning: Again.hear(u, half: half) { h.on }) } }
+            guard !h.on else { return }
+            guard let now = tapes.all[l.id], !now.gone else { continue }
+            let old = tapes.lines(l.id), new = Ear.lines(heard ?? [])
+            func size(_ x: [Line]) -> Int { x.reduce(0) { $0 + $1.s.split(separator: " ").count } }
+            // never swap a good text for one that lost a part
+            if !new.isEmpty, size(new) * 5 >= size(old) * 4 {
+                var cut = now.notes == nil ? [] : Again.move(now.cut, from: old, to: new)
+                if cut.isEmpty {
+                    let marks = now.marks, secs = now.seconds
+                    cut = await Task.detached(priority: .utility) { Cut.pick(new, marks: marks, seconds: secs) }.value
+                }
+                tapes.setLines(l.id, new)
+                tapes.change(l.id) { $0.cut = cut; $0.ears = Again.starts.count }
+            } else { tapes.change(l.id) { $0.ears = 1 } }
+            try? FileManager.default.removeItem(at: half)
+        }
+    }
+    /// The rest at night, on its own, when the phone is on the charger.
+    func planAgain() {
+        guard signedIn, !demo, !rec.running, !once.isEmpty else { return }
+        let r = BGProcessingTaskRequest(identifier: Self.night)
+        r.requiresExternalPower = true
+        try? BGTaskScheduler.shared.submit(r)
+    }
+    func nightListen() async {
+        guard signedIn, !demo else { return }
+        await listenAgain(night: true)
+        planAgain()
     }
     private func press(_ id: String) async {
         let raw = tapes.raw(id), to = tapes.sound(id)

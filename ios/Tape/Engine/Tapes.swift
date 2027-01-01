@@ -48,6 +48,8 @@ final class Tapes {
 
     func sound(_ id: String) -> URL { dir.appendingPathComponent(id + ".m4a") }
     func raw(_ id: String) -> URL { dir.appendingPathComponent(id + ".pcm") }
+    /// What was heard so far when a second listen was cut short.
+    func passes(_ id: String) -> URL { dir.appendingPathComponent(id + ".passes") }
     private func file(_ id: String) -> URL { dir.appendingPathComponent(id + ".lesson") }
     private func text(_ id: String) -> URL { dir.appendingPathComponent(id + ".words") }
 
@@ -206,6 +208,6 @@ final class Tapes {
     }
     func drop(_ id: String) {
         all[id] = nil; words[id] = nil; here.remove(id)
-        for u in [file(id), text(id), sound(id), raw(id)] { try? FileManager.default.removeItem(at: u) }
+        for u in [file(id), text(id), sound(id), raw(id), passes(id)] { try? FileManager.default.removeItem(at: u) }
     }
 }

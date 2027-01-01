@@ -10,6 +10,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>io.github.rrgehbsb.tape.process</string>
+		<string>io.github.rrgehbsb.tape.again</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

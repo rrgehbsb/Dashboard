@@ -76,6 +76,7 @@ final class Rec {
             s.onTrouble = { [weak self] bad in Task { @MainActor in self?.interrupted(bad) } }
             do { try s.start() } catch { return say("The microphone is busy. Try again in a moment.") }
             source = s
+            m.hush()
             skipped = []
             phase = .waiting
             run()

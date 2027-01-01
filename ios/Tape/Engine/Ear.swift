@@ -46,8 +46,11 @@ final class Ear {
     }
 
     /// Give it sound (already levelled, 16 kHz). Returns the sentences that are finished.
-    func hear(_ x: [Float]) -> [Line] {
-        var done: [Line] = []
+    func hear(_ x: [Float]) -> [Line] { heard(x).flatMap(Self.lines) }
+
+    /// The same, as single words with their times, one list for each stretch of talking.
+    func heard(_ x: [Float]) -> [[Word]] {
+        var done: [[Word]] = []
         var i = 0
         while i < x.count {
             let n = min(5120, x.count - i)
@@ -55,7 +58,7 @@ final class Ear {
             i += n; total += n
             while SherpaOnnxIsOnlineStreamReady(rec, stream) != 0 { SherpaOnnxDecodeOnlineStream(rec, stream) }
             if SherpaOnnxOnlineStreamIsEndpoint(rec, stream) != 0 {
-                done += now()
+                done.append(saying())
                 SherpaOnnxOnlineStreamReset(rec, stream)
                 offset = Double(total) / Double(Self.rate)
             }
@@ -64,36 +67,45 @@ final class Ear {
     }
 
     /// What's being said right now (it can still change).
-    func now() -> [Line] {
+    func now() -> [Line] { Self.lines(saying()) }
+    private func saying() -> [Word] {
         guard let r = SherpaOnnxGetOnlineStreamResult(rec, stream) else { return [] }
         defer { SherpaOnnxDestroyOnlineRecognizerResult(r) }
         let n = Int(r.pointee.count)
         guard n > 0, let arr = r.pointee.tokens_arr, let ts = r.pointee.timestamps else { return [] }
         var tok: [(String, Double)] = []
         for i in 0..<n { if let p = arr[i] { tok.append((String(cString: p).replacingOccurrences(of: "\u{2581}", with: " "), offset + Double(ts[i]))) } }
-        return Self.lines(tok, end: Double(total) / Double(Self.rate))
+        return Self.words(tok, end: Double(total) / Double(Self.rate))
     }
 
     /// The lesson is over: the last words.
-    func finish() -> [Line] {
+    func finish() -> [Line] { finished().flatMap(Self.lines) }
+    func finished() -> [[Word]] {
         let quiet = [Float](repeating: 0, count: Self.rate * 3 / 2)
-        var out = hear(quiet)
+        var out = heard(quiet)
         SherpaOnnxOnlineStreamInputFinished(stream)
         while SherpaOnnxIsOnlineStreamReady(rec, stream) != 0 { SherpaOnnxDecodeOnlineStream(rec, stream) }
-        out += now()
+        out.append(saying())
         return out
     }
 
-    /// Word pieces to sentences: a new line at a full stop, a real pause, or when it gets long.
-    static func lines(_ tok: [(String, Double)], end: Double) -> [Line] {
-        var words: [(w: String, t: Double, e: Double)] = []
+    struct Word: Codable { var w: String, t: Double, e: Double }
+
+    /// Word pieces to words.
+    private static func words(_ tok: [(String, Double)], end: Double) -> [Word] {
+        var words: [Word] = []
         for (i, x) in tok.enumerated() {
             let next = i + 1 < tok.count ? tok[i + 1].1 : end, e = min(max(next, x.1 + 0.08), x.1 + 0.55)
-            if x.0.hasPrefix(" ") || words.isEmpty { words.append((x.0.trimmingCharacters(in: .whitespaces), x.1, e)) }
+            if x.0.hasPrefix(" ") || words.isEmpty { words.append(Word(w: x.0.trimmingCharacters(in: .whitespaces), t: x.1, e: e)) }
             else { words[words.count - 1].w += x.0; words[words.count - 1].e = e }
         }
         words.removeAll { $0.w.isEmpty }
-        var out: [Line] = [], cur: [(w: String, t: Double, e: Double)] = []
+        return words
+    }
+
+    /// Words to sentences: a new line at a full stop, a real pause, or when it gets long.
+    static func lines(_ words: [Word]) -> [Line] {
+        var out: [Line] = [], cur: [Word] = []
         func close() {
             guard let a = cur.first, let b = cur.last else { return }
             out.append(Line(t: (a.t * 100).rounded() / 100, e: (b.e * 100).rounded() / 100, s: cur.map(\.w).joined(separator: " ")))

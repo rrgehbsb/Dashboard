@@ -25,6 +25,10 @@ struct TapeApp: App {
             let job = Task { @MainActor in await app.catchUp(); t.setTaskCompleted(success: !Task.isCancelled) }
             t.expirationHandler = { job.cancel() }
         }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: TapeModel.night, using: .main) { t in
+            Task { @MainActor in await app.nightListen(); t.setTaskCompleted(success: true) }
+            t.expirationHandler = { Task { @MainActor in app.hush() } }
+        }
     }
 
     var body: some Scene {
