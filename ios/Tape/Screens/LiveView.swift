@@ -5,7 +5,6 @@ import SwiftUI
 struct LiveView: View {
     @Environment(TapeModel.self) private var app
     @Environment(\.pal) private var pal
-    @Environment(\.scenePhase) private var phase
     @State private var flash = false
     private var big: CGFloat { min(128, (UIScreen.main.bounds.width - 2 * Look.side) / 2.9) }
 
@@ -52,9 +51,6 @@ struct LiveView: View {
         }
         .scrollIndicators(.hidden)
         .foregroundStyle(pal.ink)
-        .onAppear { r.look(true) }
-        .onDisappear { r.look(false) }
-        .onChange(of: phase) { _, p in r.look(p == .active) }
     }
 
     private func lead(_ r: Rec) -> String {

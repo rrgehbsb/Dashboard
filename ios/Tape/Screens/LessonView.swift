@@ -127,6 +127,11 @@ struct LessonView: View {
                 }
             }
             .id("points")
+        } else if let why = app.missed[id], l.notes == nil, !app.reading.contains(id) {
+            Part(title: "No key points yet") {
+                Text(why).face(.body).foregroundStyle(pal.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                Button("Try again") { Buzz.tap(); app.readNow(id) }.face(.body, .medium).foregroundStyle(pal.ink).frame(minHeight: 52)
+            }
         } else if l.notes == nil, !lines.isEmpty {
             let h = Cut.hints(lines, seconds: l.seconds)
             if !h.homework.isEmpty || !h.tests.isEmpty {

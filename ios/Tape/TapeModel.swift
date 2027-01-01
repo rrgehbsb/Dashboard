@@ -21,6 +21,8 @@ final class TapeModel: Base, KnowsSchool {
     /// Lessons Claude is reading right now.
     private(set) var reading: Set<String> = []
     private(set) var brainTrouble: String?
+    /// Why Claude didn't read a lesson, by lesson (shown on its page, with Try again).
+    private(set) var missed: [String: String] = [:]
     @ObservationIgnored private let presses = DispatchQueue(label: "tape.press", qos: .utility)
     @ObservationIgnored private var recovered = false
 
@@ -304,6 +306,7 @@ final class TapeModel: Base, KnowsSchool {
     private func think(_ id: String) async {
         guard !demo, reader == .api, brainTrouble == nil, !reading.contains(id), let l = tapes.all[id], l.unread, tapes.lines(id).count > 20 else { return }
         reading.insert(id)
+        missed[id] = nil
         defer { reading.remove(id) }
         await tapes.sync()                       // the words go up first
         await row(Tapes.area(l.dk))?.flush()
@@ -312,9 +315,15 @@ final class TapeModel: Base, KnowsSchool {
             let r = try await Brain.read(id, dk: l.dk, next: [a, b].compactMap { $0 }, supa)
             tapes.change(id) { $0.notes = r.notes; if !r.cut.isEmpty { $0.cut = r.cut } }
             await take()
-        } catch let e as Brain.Trouble { if e.stop { brainTrouble = e.text } }
-        catch {}
+            UserDefaults.standard.removeObject(forKey: "tape.why")
+        } catch let e as Brain.Trouble { miss(id, e.text, e.detail); if e.stop { brainTrouble = e.text } }
+        catch { miss(id, "Claude couldn’t be reached. Check your connection.", "\((error as NSError).domain) \((error as NSError).code)") }
     }
+    private func miss(_ id: String, _ text: String, _ detail: String) {
+        missed[id] = text
+        UserDefaults.standard.set("\(IL.hhmm(IL.nowMin)) \(id): \(text) [\(detail)]", forKey: "tape.why") // to find out later what went wrong
+    }
+    func readNow(_ id: String) { brainTrouble = nil; missed[id] = nil; Task { await think(id) } }
 
     /// Homework and tests Claude heard go into your lists by themselves (Undo, or untick them).
     private func take() async {

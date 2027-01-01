@@ -40,6 +40,9 @@ struct TapeApp: App {
                 .preferredColorScheme(app.light ? .light : .dark)
                 .tint(app.light ? .black : .white)
         }
+        // Words come as they're said while Tape is open, whatever page is in front. (It can't hang on the
+        // recorder's own onAppear: the round button is a tab, so its page "disappears" right after it shows.)
+        .onChange(of: phase, initial: true) { _, p in app.rec.look(p != .background) }
         .onChange(of: phase) { _, p in
             if p == .active { Task { await app.wake() } }
             if p == .background { app.sleep(); app.planLater() }

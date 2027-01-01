@@ -32,7 +32,7 @@ const LIMIT = () => Number(env('TAPE_BUDGET_USD')) || 5;
 const PRICE = { haiku: [0.1, 0.5], sonnet: [2, 10], opus: [4, 20], fable: [8, 40] }; // $ per million tokens, in and out
 const price = m => PRICE[Object.keys(PRICE).find(k => String(m).includes(k))] || PRICE.fable;
 
-class Stop extends Error { constructor(text, why, status) { super(text); this.why = why; this.status = status || 200; } }
+class Stop extends Error { constructor(text, why, status, detail) { super(text); this.why = why; this.status = status || 200; this.detail = detail; } }
 
 /* ---------- the database ---------- */
 
@@ -117,13 +117,14 @@ async function claude({ model, system, text, schema, max, effort, until, bill })
     try {
       r = await fetch((env('ANTHROPIC_BASE_URL') || 'https://api.anthropic.com') + '/v1/messages', { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(left) });
       j = await r.json();
-    } catch (e) { throw new Stop('Claude took too long. Try again.'); }
+    } catch (e) { throw new Stop('Claude took too long. Try again.', undefined, 200, e.name + ' ' + e.message); }
     if (!r.ok) {
       const m = String((j.error && j.error.message) || r.status);
       console.error('tape: claude', r.status, m.slice(0, 200));
-      if (/credit balance|usage limit|spend/i.test(m)) throw new Stop('The money for Claude is used up.', 'budget');
+      if (/credit balance|usage limit|spend/i.test(m)) throw new Stop('The money for Claude is used up.', 'budget', 200, r.status + ' ' + m);
       if ((r.status === 429 || r.status >= 500) && go < 2) { await new Promise(f => setTimeout(f, 2500 * (go + 1))); continue; }
-      throw new Stop('Claude is busy. Try again in a minute.');
+      if (r.status === 429 || r.status >= 500) throw new Stop('Claude is busy. Try again in a minute.', undefined, 200, r.status + ' ' + m);
+      throw new Stop(r.status === 401 || r.status === 403 ? 'The website’s key for Claude doesn’t work.' : 'Claude didn’t accept this lesson. Trying again won’t help until Tape is fixed.', undefined, 200, r.status + ' ' + m);
     }
     const u = j.usage || {}, a = price(model), b = price(j.model || model);
     const into = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
@@ -523,17 +524,19 @@ module.exports = async function handler(req, res) {
   if (key) { try { return await connector(req, res, key); } catch (e) { console.error('tape:', e.message); return res.status(500).json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Tape’s server had a problem.' } }); } }
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
+  let me = null;
+  const more = s => me && me.owner && s ? { detail: String(s).slice(0, 240) } : {}; // what really happened, only for the owner
   try {
     let b = {}; try { b = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) || {}; } catch (e) { throw new Stop('That didn’t arrive whole.', 'bad', 400); }
-    const me = await signedIn(req);
+    me = await signedIn(req);
     if (b.do === 'spent') { const may = await mayUse(me); return res.status(200).json({ ok: true, may, spent: may && SVC() ? Math.round(await spent() * 100) / 100 : 0, limit: LIMIT() }); }
     const f = b.do === 'notes' ? doNotes : b.do === 'exam' ? doExam : null;
     if (!f) throw new Stop('Nothing to do.', 'bad', 400);
     return res.status(200).json(Object.assign({ ok: true }, await f(me, b, b.do === 'notes' ? Math.min(until, Date.now() + 140000) : until)));
   } catch (e) {
-    if (e instanceof Stop) return res.status(e.status).json({ ok: false, why: e.why, error: e.message });
+    if (e instanceof Stop) return res.status(e.status).json(Object.assign({ ok: false, why: e.why, error: e.message }, more(e.detail)));
     console.error('tape:', e.message);
-    return res.status(200).json({ ok: false, error: 'The server had a problem. Try again in a moment.' });
+    return res.status(200).json(Object.assign({ ok: false, error: 'The server had a problem. Try again in a moment.' }, more(e.message)));
   }
 };
 module.exports.config = { maxDuration: 300 };

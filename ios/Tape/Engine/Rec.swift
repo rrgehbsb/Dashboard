@@ -51,7 +51,7 @@ final class Rec {
     }
 
     var running: Bool { phase != .off }
-    /// Someone's watching the words.
+    /// Tape is open on the screen: the words come as they're said.
     func look(_ on: Bool) { pipe.look(on) }
 
     // MARK: start and stop

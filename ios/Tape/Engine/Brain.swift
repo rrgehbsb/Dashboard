@@ -2,7 +2,7 @@ import Foundation
 
 /// Asks the website's server, where Claude reads the words of a lesson (never the sound).
 enum Brain {
-    struct Trouble: Error { let text: String; let stop: Bool }
+    struct Trouble: Error { let text: String; let stop: Bool; var detail = "" }
 
     /// `next`: the days you have this subject again, so "for next lesson" becomes a date.
     static func read(_ id: String, dk: String, next: [String], _ supa: Supa) async throws -> (notes: Notes, cut: [[Int]]) {
@@ -37,10 +37,11 @@ enum Brain {
         let (d, resp) = try await URLSession.shared.data(for: r)
         let j = JSON.parse(d) ?? .null
         guard (resp as? HTTPURLResponse)?.statusCode == 200, j["ok"]?.bool == true else {
+            let d = "\((resp as? HTTPURLResponse)?.statusCode ?? 0) " + (j["detail"]?.string ?? j["why"]?.string ?? "")
             switch j["why"]?.string {
-            case "allowed": throw Trouble(text: "Claude isn’t switched on for this account. Your own Claude can read your lessons.", stop: true)
-            case "budget": throw Trouble(text: "The money for Claude is used up. Your own Claude can still read your lessons.", stop: true)
-            default: throw Trouble(text: j["error"]?.string ?? "Claude couldn’t be reached.", stop: false)
+            case "allowed": throw Trouble(text: "Claude isn’t switched on for this account. Your own Claude can read your lessons.", stop: true, detail: d)
+            case "budget": throw Trouble(text: "The money for Claude is used up. Your own Claude can still read your lessons.", stop: true, detail: d)
+            default: throw Trouble(text: j["error"]?.string ?? "Claude couldn’t be reached.", stop: false, detail: d)
             }
         }
         return j
