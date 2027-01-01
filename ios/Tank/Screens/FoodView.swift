@@ -17,7 +17,7 @@ struct FoodView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     if today {
                         usual
-                        if l.isEmpty, app.cooking.isEmpty, app.usual(1).isEmpty { Button("Add food") { app.eatOpen = true }.buttonStyle(MainButton()) }
+                        if l.isEmpty, app.cooking.isEmpty, app.goal.kcal != nil, app.usual(1).isEmpty { Button("Add food") { app.eatOpen = true }.buttonStyle(MainButton()) }
                     }
                     if !l.isEmpty || !app.cooking.isEmpty { list(l, dk) }
                     others(dk)
