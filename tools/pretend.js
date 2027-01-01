@@ -151,6 +151,7 @@ const server = http.createServer(async (req, res) => {
   if (q.pathname === '/_crash') { process.exit(0); }
   if (q.pathname.startsWith('/auth/v1')) return reply(auth(q, body || {}, me));
   if (q.pathname.startsWith('/rest/v1')) return reply(rest(q, body, me, req.headers));
+  if (q.pathname === '/v1/messages' && process.env.CLAUDE_FAIL) return reply([Number(process.env.CLAUDE_FAIL), { type: 'error', error: { message: 'pretend trouble' } }]); // CLAUDE_FAIL=401: a key that stopped working
   if (q.pathname === '/v1/messages') { await new Promise(f => setTimeout(f, Number(process.env.CLAUDE_MS) || 1500)); return reply([200, claude(body)]); }
   if (q.pathname.startsWith('/api/')) return api(q, req, res, body);
   file(q, res);

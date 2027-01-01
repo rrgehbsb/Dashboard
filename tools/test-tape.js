@@ -93,6 +93,12 @@ const lines = n => Array.from({ length: n }, (_, i) => [i * 9, i * 9 + 8, SAY[i 
   ok('photo: from the same money', Object.values(row('ai:tape-spent')).some(v => v.what === 'tank-photo' && v.usd > 0 && v.usd < 0.09), row('ai:tape-spent'));
   put('ai:tape-spent', { a: { usd: 5 } }); c3 = P.calls(); ok('photo: money used up', (await food({ image: JPG, token: tok(A) })).j.error === 'budget' && P.calls() === c3);
   r = await food({ text: '2 eggs and toast', token: tok(A) }); ok('typed food', r.j.ok && r.j.items.length === 2 && r.j.items[0].qty_desc === '2', r.j); ok('typed food: signed out', (await food({ text: 'egg' })).j.error === 'auth');
+  /* the key stopped working: nothing is charged, and only the owner hears the details */
+  put('ai:tape-spent', { a: { usd: 1 } }); process.env.CLAUDE_FAIL = '401';
+  r = await T.pay({ uid: A.uid, owner: true }, 'notes', 0.1, bill => T.claude({ model: T.BEST, system: 's', text: 't', schema: {}, max: 100, effort: 'low', until: Date.now() + 20000, bill })).catch(e => e);
+  ok('broken key', /key for Claude/.test(r.message) && /401/.test(r.detail), { m: r.message, d: r.detail });
+  ok('broken key costs nothing', Object.values(row('ai:tape-spent')).reduce((x, v) => x + (v.usd || 0), 0) === 1, row('ai:tape-spent'));
+  delete process.env.CLAUDE_FAIL;
   console.error = err;
   console.log(`${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('crash', e); process.exit(1); });
